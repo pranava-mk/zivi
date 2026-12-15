@@ -1,0 +1,6 @@
+.env
+*.gguf
+models/
+__pycache__/
+.venv/
+node_modules/
