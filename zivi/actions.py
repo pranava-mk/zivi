@@ -168,6 +168,8 @@ def clicker(button="left", times=1):
                 raise Declined("stopped")
         desk.click(scr["x"] + x * scr["w"], scr["y"] + y * scr["h"], button, times)
         time.sleep(0.4)                         # let the app react before the next command looks again
+        if not screen.changed(ppm, desk.capture(scr)):
+            return f"clicked where I saw {arg}, but nothing changed on the screen"
         return f"clicked {arg}"
     return go
 

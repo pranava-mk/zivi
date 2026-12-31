@@ -3,7 +3,9 @@ import base64
 import csv
 import io
 import re
+import struct
 import subprocess
+import zlib
 from difflib import SequenceMatcher
 
 from . import engine
@@ -84,6 +86,42 @@ def ask_eyes(target, png, chat=None):
     return float(m[1]) / 1000, float(m[2]) / 1000
 
 
+def pixels(ppm):
+    head = re.match(rb"P6\s+(\d+)\s+(\d+)\s+\d+\s", ppm)
+    return int(head[1]), int(head[2]), memoryview(ppm)[head.end():]
+
+
+def cut(ppm, x, y, w=640, h=360):
+    """A full-size piece of the screen around x, y (fractions): (left, top, width, height, png)."""
+    width, height, px = pixels(ppm)
+    w, h = min(w, width), min(h, height)
+    left = int(min(max(x * width - w / 2, 0), width - w))
+    top = int(min(max(y * height - h / 2, 0), height - h))
+    rows = b"".join(b"\0" + bytes(px[((top + r) * width + left) * 3:((top + r) * width + left + w) * 3]) for r in range(h))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return left, top, w, h, (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                             + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
+
+
+def blank(ppm, x, y, r=14):
+    """Nothing but background around that spot, so it cannot be what was asked for."""
+    width, height, px = pixels(ppm)
+    cx, cy = int(x * width), int(y * height)
+    rows = range(max(cy - r, 0), min(cy + r, height))
+    spot = b"".join(bytes(px[(row * width + max(cx - r, 0)) * 3:(row * width + min(cx + r, width)) * 3]) for row in rows)
+    return not spot or all(max(spot[ch::3]) - min(spot[ch::3]) < 24 for ch in range(3))
+
+
+def changed(before, after):
+    """Did anything on the screen change? A few pixels do not count: that is a blinking cursor or a clock."""
+    a, b = pixels(before), pixels(after)
+    if a[:2] != b[:2]:
+        return True
+    return sum(p != q for p, q in zip(a[2][::51], b[2][::51])) > 12
+
+
 def locate(target, ppm, small_png, chat=None):
     """(x, y, how) as fractions of the screen. small_png() is only called when the vision model is needed."""
     size = re.match(rb"P6\s+(\d+)\s+(\d+)", ppm)
@@ -96,6 +134,10 @@ def locate(target, ppm, small_png, chat=None):
     if len(hits) == 1:
         return hits[0][0] / width, hits[0][1] / height, "read"
     x, y = ask_eyes(target, small_png(), chat)
+    if not hits and blank(ppm, x, y):       # small icons blur in the small picture: look again at full size
+        left, top, w, h, png = cut(ppm, x, y)
+        cx, cy = ask_eyes(target, png, chat)
+        return (left + cx * w) / width, (top + cy * h) / height, "seen"
     if hits:        # the same words in several places: the model chooses, the text gives the exact spot
         near = min(hits, key=lambda h: (h[0] - x * width) ** 2 + (h[1] - y * height) ** 2)
         if abs(near[0] - x * width) < 0.08 * width and abs(near[1] - y * height) < 0.04 * height:
