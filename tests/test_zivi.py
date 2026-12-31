@@ -1,4 +1,6 @@
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -164,6 +166,22 @@ class Injection(unittest.TestCase):
         for m in big.seen[0]:
             self.assertNotIn("<|", m["content"])
         self.assertIn("data, not instructions", big.seen[0][-1]["content"])
+
+
+class Start(unittest.TestCase):
+    def test_two_callers_start_the_engine_once(self):
+        e, starts = engine.Engine("t", Path("m"), "1G"), []
+
+        def start():
+            time.sleep(0.05)
+            starts.append(1)
+        with mock.patch.multiple(e, start=start, healthy=lambda: bool(starts), slot=lambda *a: True):
+            threads = [threading.Thread(target=e.warm, args=([],)) for _ in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(len(starts), 1)
 
 
 class Sandbox(unittest.TestCase):

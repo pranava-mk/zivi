@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import subprocess
+import threading
 import time
 
 from . import config as c
@@ -41,6 +42,7 @@ class Engine:
         self.unit = f"zivi-engine-{name}"
         self.dir = (run_dir or c.RUN) / f"engine-{name}"
         self.sock = self.dir / "llama.sock"
+        self.warming = threading.Lock()      # the service and a first request both ask for the engine
 
     def request(self, method, path, body=None, timeout=1800):
         conn = _UnixHTTP(str(self.sock), timeout)
@@ -102,12 +104,13 @@ class Engine:
 
     def warm(self, prompt):
         """Up, with the instructions already in the prompt cache."""
-        if self.healthy():
-            return
-        self.start()
-        if not self.slot("restore", str(prompt)):
-            self.chat([*prompt, {"role": "user", "content": "hi"}], max_tokens=1)
-            self.slot("save", str(prompt))
+        with self.warming:
+            if self.healthy():
+                return
+            self.start()
+            if not self.slot("restore", str(prompt)):
+                self.chat([*prompt, {"role": "user", "content": "hi"}], max_tokens=1)
+                self.slot("save", str(prompt))
 
     def chat(self, messages, max_tokens=200, on_text=None, extra=None):
         """Stream one reply. Returns (text, stats); on_text gets each piece as it arrives."""
