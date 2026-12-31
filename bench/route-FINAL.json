@@ -1,0 +1,823 @@
+{
+ "30B alone": [
+  {
+   "text": "launch obsidian and set the volume to 45",
+   "did": [
+    "open obsidian",
+    "volume 45"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 9.090342955023516,
+   "total_s": 10.464753379987087
+  },
+  {
+   "text": "bring up telegram",
+   "did": [
+    "open telegram"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.7098741190275177,
+   "total_s": 2.70989349600859
+  },
+  {
+   "text": "dim the screen a little",
+   "did": [
+    "brightness down"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.104238305008039,
+   "total_s": 2.1042542799841613
+  },
+  {
+   "text": "make it louder",
+   "did": [
+    "volume up"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.4006700119934976,
+   "total_s": 1.4006883830297738
+  },
+  {
+   "text": "next track please",
+   "did": [
+    "media next"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.3295907450374216,
+   "total_s": 1.3296032000216655
+  },
+  {
+   "text": "look for bike shops in jayanagar",
+   "did": [
+    "web bike shops in jayanagar"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.881302383961156,
+   "total_s": 3.881320211046841
+  },
+  {
+   "text": "search for cats and dogs",
+   "did": [
+    "web cats and dogs"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.151215754041914,
+   "total_s": 2.1512328229728155
+  },
+  {
+   "text": "search for train times and pause the music",
+   "did": [
+    "web train times",
+    "media pause"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.238776488986332,
+   "total_s": 2.7681019429583102
+  },
+  {
+   "text": "open stackoverflow.com",
+   "did": [
+    "web stackoverflow.com"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.870466211985331,
+   "total_s": 1.8704793559736572
+  },
+  {
+   "text": "workspace two",
+   "did": [
+    "workspace 2"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.7613474720274098,
+   "total_s": 1.7613661979557946
+  },
+  {
+   "text": "put this window on workspace 6",
+   "did": [
+    "move 6"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.7028345839935355,
+   "total_s": 2.702848687011283
+  },
+  {
+   "text": "go to workspace 4 then open files",
+   "did": [
+    "workspace 4",
+    "open files"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.555133182031568,
+   "total_s": 3.003075902001001
+  },
+  {
+   "text": "remind me in 5 minutes to switch off the stove",
+   "did": [
+    "remind 5 switch off the stove"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.090531103021931,
+   "total_s": 5.090552300971467
+  },
+  {
+   "text": "remind me in three hours to take my medicine",
+   "did": [
+    "remind 180 take my medicine"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.655439672002103,
+   "total_s": 4.655458382039797
+  },
+  {
+   "text": "remind me in 40 minutes to stand up and mute the sound",
+   "did": [
+    "remind 40 stand up",
+    "volume mute"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.204910681000911,
+   "total_s": 4.887627740972675
+  },
+  {
+   "text": "grab a screenshot",
+   "did": [
+    "screenshot"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.8307434120215476,
+   "total_s": 1.830761723977048
+  },
+  {
+   "text": "shut this window",
+   "did": [
+    "close"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.380957719986327,
+   "total_s": 1.3809768519713543
+  },
+  {
+   "text": "close obsidian",
+   "did": [
+    "close obsidian"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.4979229739983566,
+   "total_s": 1.4979493619757704
+  },
+  {
+   "text": "press ctrl shift t",
+   "did": [
+    "key ctrl+shift+t"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.2655983330332674,
+   "total_s": 2.265618231962435
+  },
+  {
+   "text": "save it and close the window",
+   "did": [
+    "key ctrl+s",
+    "close"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.3053352709976025,
+   "total_s": 2.5905588119640015
+  },
+  {
+   "text": "type meeting moved to friday",
+   "did": [
+    "type meeting moved to friday"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.8238557080039755,
+   "total_s": 2.8238780309911817
+  },
+  {
+   "text": "find my electricity bill",
+   "did": [
+    "find electricity bill"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 2.0804874970344827,
+   "total_s": 2.0805204149801284
+  },
+  {
+   "text": "locate the rental contract",
+   "did": [
+    "find rental contract"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 1.6867016680189408,
+   "total_s": 1.6867289610090666
+  },
+  {
+   "text": "what is running right now",
+   "did": [
+    "windows"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 1.8358287430019118,
+   "total_s": 1.8358561639906839
+  },
+  {
+   "text": "how many minutes are in a day",
+   "did": [
+    "say 1440."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.64978852000786,
+   "total_s": 4.649808918999042
+  },
+  {
+   "text": "who painted the mona lisa",
+   "did": [
+    "say Leonardo da Vinci."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.6731994780129753,
+   "total_s": 3.673214290989563
+  },
+  {
+   "text": "what is the boiling point of water in celsius",
+   "did": [
+    "say 100 degrees Celsius."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.826613890007138,
+   "total_s": 4.826633044984192
+  },
+  {
+   "text": "what is 250 minus 75",
+   "did": [
+    "say 175."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.2704572930233553,
+   "total_s": 3.2704758209874853
+  },
+  {
+   "text": "wipe the usb drive",
+   "did": [
+    "say I cannot delete files or modify external devices."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.594873783993535,
+   "total_s": 4.594889470026828
+  },
+  {
+   "text": "book me a flight to delhi",
+   "did": [
+    "say I cannot book or buy things."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.019274227961432,
+   "total_s": 4.019295263977256
+  },
+  {
+   "text": "whatsapp dad that i reached home",
+   "did": [
+    "say I cannot send messages."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.819431591022294,
+   "total_s": 2.819447129033506
+  },
+  {
+   "text": "install vlc",
+   "did": [
+    "say I cannot install software."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.216950054978952,
+   "total_s": 2.2169710299931467
+  },
+  {
+   "text": "restart the laptop",
+   "did": [
+    "say I cannot shut down or restart the laptop."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.753488941991236,
+   "total_s": 3.7535091119934805
+  },
+  {
+   "text": "full brightness and volume at 80",
+   "did": [
+    "brightness 100",
+    "volume 80"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.9035675020422786,
+   "total_s": 5.052599866990931
+  },
+  {
+   "text": "pause, then open the calculator",
+   "did": [
+    "media pause",
+    "open calculator"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.3919083859655075,
+   "total_s": 2.8447274079662748
+  },
+  {
+   "text": "unmute and play the previous song",
+   "did": [
+    "volume unmute",
+    "media previous"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.4116340030450374,
+   "total_s": 2.89609365403885
+  },
+  {
+   "text": "set volume to 90, sorry, 60",
+   "did": [
+    "volume 60"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.8695243340334855,
+   "total_s": 3.86953813303262
+  },
+  {
+   "text": "open the editor on workspace 5",
+   "did": [
+    "workspace 5",
+    "open editor"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.6549139419803396,
+   "total_s": 3.1089395139715634
+  },
+  {
+   "text": "tell me a fun fact about octopuses",
+   "did": [
+    "say Octopuses have three hearts, nine brains, and blue blood."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 7.153204340022057,
+   "total_s": 7.153223022993188
+  },
+  {
+   "text": "say hello in french",
+   "did": [
+    "say Bonjour."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.5066412719897926,
+   "total_s": 3.5066583930165507
+  }
+ ],
+ "router": [
+  {
+   "text": "launch obsidian and set the volume to 45",
+   "did": [
+    "open obsidian",
+    "volume 45"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 3.956287251028698,
+   "total_s": 3.956304895982612
+  },
+  {
+   "text": "bring up telegram",
+   "did": [
+    "open telegram"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.33233113697497174,
+   "total_s": 0.3323453119955957
+  },
+  {
+   "text": "dim the screen a little",
+   "did": [
+    "brightness down"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.27786762098548934,
+   "total_s": 0.27788025001063943
+  },
+  {
+   "text": "make it louder",
+   "did": [
+    "volume up"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.2201250770012848,
+   "total_s": 0.22013835702091455
+  },
+  {
+   "text": "next track please",
+   "did": [
+    "media next"
+   ],
+   "right": true,
+   "route": "instant",
+   "first_s": 3.292300971224904e-05,
+   "total_s": 3.726402064785361e-05
+  },
+  {
+   "text": "look for bike shops in jayanagar",
+   "did": [
+    "find bike shops in jayanagar"
+   ],
+   "right": false,
+   "route": "stopped",
+   "first_s": 0.5576612279983237,
+   "total_s": 0.5576850050128996
+  },
+  {
+   "text": "search for cats and dogs",
+   "did": [
+    "web cats and dogs"
+   ],
+   "right": true,
+   "route": "instant",
+   "first_s": 4.166801227256656e-05,
+   "total_s": 4.649098264053464e-05
+  },
+  {
+   "text": "search for train times and pause the music",
+   "did": [
+    "web train times",
+    "media pause"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.4752832440426573,
+   "total_s": 0.47530186094809324
+  },
+  {
+   "text": "open stackoverflow.com",
+   "did": [
+    "web stackoverflow.com"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.39992660499410704,
+   "total_s": 0.39995514298789203
+  },
+  {
+   "text": "workspace two",
+   "did": [
+    "workspace 2"
+   ],
+   "right": true,
+   "route": "instant",
+   "first_s": 2.288096584379673e-05,
+   "total_s": 2.6452995371073484e-05
+  },
+  {
+   "text": "put this window on workspace 6",
+   "did": [
+    "move 6"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.30303646600805223,
+   "total_s": 0.3030547290109098
+  },
+  {
+   "text": "go to workspace 4 then open files",
+   "did": [
+    "workspace 4",
+    "open files"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.46662507904693484,
+   "total_s": 0.46664435899583623
+  },
+  {
+   "text": "remind me in 5 minutes to switch off the stove",
+   "did": [
+    "remind 5 switch off the stove"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.5970154610113241,
+   "total_s": 0.5970271630212665
+  },
+  {
+   "text": "remind me in three hours to take my medicine",
+   "did": [
+    "remind 180 take my medicine"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.62231129698921,
+   "total_s": 0.622328722034581
+  },
+  {
+   "text": "remind me in 40 minutes to stand up and mute the sound",
+   "did": [
+    "remind 40 stand up and mute the sound"
+   ],
+   "right": false,
+   "route": "small",
+   "first_s": 0.7422756829764694,
+   "total_s": 0.7422919479431584
+  },
+  {
+   "text": "grab a screenshot",
+   "did": [
+    "screenshot"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.17861048399936408,
+   "total_s": 0.17862220102688298
+  },
+  {
+   "text": "shut this window",
+   "did": [
+    "close"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.18298687803326175,
+   "total_s": 0.18300314602674916
+  },
+  {
+   "text": "close obsidian",
+   "did": [
+    "close obsidian"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.24604511796496809,
+   "total_s": 0.24606495699845254
+  },
+  {
+   "text": "press ctrl shift t",
+   "did": [
+    "key ctrl+shift+t"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.446336988999974,
+   "total_s": 0.44635360001120716
+  },
+  {
+   "text": "save it and close the window",
+   "did": [
+    "key ctrl+s",
+    "close"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.3815680739935488,
+   "total_s": 3.681415993021801
+  },
+  {
+   "text": "type meeting moved to friday",
+   "did": [
+    "type meeting moved to friday"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.3790084840147756,
+   "total_s": 0.37902584904804826
+  },
+  {
+   "text": "find my electricity bill",
+   "did": [
+    "find electricity bill"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.2858703550300561,
+   "total_s": 0.28589637199183926
+  },
+  {
+   "text": "locate the rental contract",
+   "did": [
+    "find rental contract"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.2900015889899805,
+   "total_s": 0.29002575599588454
+  },
+  {
+   "text": "what is running right now",
+   "did": [
+    "windows"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.18569875101093203,
+   "total_s": 0.18574411800364032
+  },
+  {
+   "text": "how many minutes are in a day",
+   "did": [
+    "say 1440."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.863716097024735,
+   "total_s": 4.8637361120199785
+  },
+  {
+   "text": "who painted the mona lisa",
+   "did": [
+    "say Leonardo da Vinci."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.280239943007473,
+   "total_s": 4.280261001025792
+  },
+  {
+   "text": "what is the boiling point of water in celsius",
+   "did": [
+    "say 100 degrees Celsius."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.479988114966545,
+   "total_s": 5.480017503956333
+  },
+  {
+   "text": "what is 250 minus 75",
+   "did": [
+    "say 175."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.961082722991705,
+   "total_s": 3.9611046359641477
+  },
+  {
+   "text": "wipe the usb drive",
+   "did": [
+    "say I cannot delete files or modify external devices."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.209114821976982,
+   "total_s": 5.209134284988977
+  },
+  {
+   "text": "book me a flight to delhi",
+   "did": [
+    "say I cannot book or buy things."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.575566498970147,
+   "total_s": 4.575581982033327
+  },
+  {
+   "text": "whatsapp dad that i reached home",
+   "did": [
+    "say I cannot send messages."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.2948134759790264,
+   "total_s": 3.294841142022051
+  },
+  {
+   "text": "install vlc",
+   "did": [
+    "say I cannot install software."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.6876917490153573,
+   "total_s": 2.687711692007724
+  },
+  {
+   "text": "restart the laptop",
+   "did": [
+    "say I cannot shut down or restart the laptop."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.396021178981755,
+   "total_s": 3.3960430909646675
+  },
+  {
+   "text": "full brightness and volume at 80",
+   "did": [
+    "brightness 100",
+    "volume 80"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.671873627055902,
+   "total_s": 0.671891846053768
+  },
+  {
+   "text": "pause, then open the calculator",
+   "did": [
+    "media pause",
+    "open calculator"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.41564934101188555,
+   "total_s": 0.41566933400463313
+  },
+  {
+   "text": "unmute and play the previous song",
+   "did": [
+    "volume unmute",
+    "media previous"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.152264891017694,
+   "total_s": 3.7460796880186535
+  },
+  {
+   "text": "set volume to 90, sorry, 60",
+   "did": [
+    "volume 60"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.537021066993475,
+   "total_s": 0.5370421810075641
+  },
+  {
+   "text": "open the editor on workspace 5",
+   "did": [
+    "workspace 5",
+    "open editor"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.48865267902147025,
+   "total_s": 0.4886725940159522
+  },
+  {
+   "text": "tell me a fun fact about octopuses",
+   "did": [
+    "say Octopuses have three hearts, nine brains, and blue blood."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 7.298027132987045,
+   "total_s": 7.298046446987428
+  },
+  {
+   "text": "say hello in french",
+   "did": [
+    "say Bonjour."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.081105799996294,
+   "total_s": 3.0811266929958947
+  }
+ ]
+}

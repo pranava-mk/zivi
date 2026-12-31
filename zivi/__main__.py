@@ -1,4 +1,5 @@
 """zivi command line."""
+import hashlib
 import socket
 import subprocess
 import sys
@@ -6,7 +7,7 @@ import time
 
 from . import actions, config as c, engine
 
-USAGE = """zivi setup        build the engine, download the model (18.6 GB) and prepare it
+USAGE = """zivi setup        build the engine, download the model (22 GB) and prepare it
 zivi up | down    start or stop the background service and the engine
 zivi talk         press once to speak, again to send (bind this to a key)
 zivi ask TEXT     type a request instead
@@ -39,16 +40,27 @@ def confirm(what):
     return input(f"{what}  [y/N] ").strip().lower() == "y"
 
 
+def fetch(url, sha):
+    path = c.MODELS / url.rsplit("/", 1)[1]
+    if path.exists():
+        return
+    part = path.with_suffix(".part")
+    subprocess.run(["curl", "-fL", "--proto", "=https", "-C", "-", "-o", part, url], check=True)
+    with open(part, "rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != sha:
+            part.unlink()
+            raise SystemExit(f"zivi: {path.name} does not match its checksum, deleted it")
+    part.rename(path)
+
+
 def setup():
     root = c.Path(__file__).resolve().parent.parent
     if not c.SERVER.exists():
         subprocess.run([root / "engine/build.sh"], check=True)
-    c.MODEL.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["chattr", "+C", c.MODEL.parent], stderr=subprocess.DEVNULL)   # btrfs: faster direct reads
-    if not c.MODEL.exists():
-        part = c.MODEL.with_suffix(".part")
-        subprocess.run(["curl", "-fL", "-C", "-", "-o", part, c.MODEL_URL], check=True)
-        part.rename(c.MODEL)
+    c.MODELS.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["chattr", "+C", c.MODELS], stderr=subprocess.DEVNULL)   # btrfs: faster direct reads
+    for url, sha in (c.SMALL_MODEL, c.BIG_MODEL):
+        fetch(url, sha)
     gone = actions.missing_tools()
     print("ready" if not gone else "ready, but these tools are missing: " + ", ".join(gone))
 
@@ -64,16 +76,17 @@ def main(argv):
         overlay.main()
     elif cmd == "down":
         subprocess.run(["systemctl", "--user", "stop", "zivi"], stderr=subprocess.DEVNULL)
-        engine.stop()
+        engine.SMALL.stop()
+        engine.BIG.stop()
     elif cmd in ("talk", "ask") and (cmd == "talk" or rest):
         send("talk" if cmd == "talk" else f"ask {rest}")
     elif cmd == "run" and rest:
         from .agent import Agent
-        engine.start()
         r = Agent(confirm=confirm).handle(rest)
         print(f"[{r['route']}, first action {r['first_action_s'] or 0:.2f}s]")
     elif cmd == "status":
-        print("engine:", "ready" if engine.healthy() else "off")
+        for e in (engine.SMALL, engine.BIG):
+            print(f"{e.name}:", "ready" if e.healthy() else "off")
     else:
         print(USAGE)
         return 2

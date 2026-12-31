@@ -19,7 +19,10 @@ RULES = [
     (r"close (?:this|the|this window|the window|it)(?P<a>)", "close"),
 ]
 RULES = [(re.compile(p), v) for p, v in RULES]
-JOIN = re.compile(r"\b(and|then|after|when|if|unless|but|with|in|from|except)\b|[,;]")
+JOIN = re.compile(r"\b(and|then|after|when|if|unless|but|with|in|on|at|from|except|instead)\b|[,;]")
+# "search for cats and dogs" is one request, "search for cats and mute" is two
+SECOND = re.compile(r"\b(and|then)( then)? (open|close|go|set|turn|mute|unmute|play|pause|skip|resume|take|remind|move|send|"
+                    r"switch|focus|type|press|find|read|lower|raise|make|start|launch|tell|show)\b|[,;]")
 
 
 def match(text):
@@ -30,7 +33,7 @@ def match(text):
     t = re.sub(r"(?<=workspace )(\w+)$", lambda m: NUM.get(m[1], m[1]), t)
     for rule, verb in RULES:
         m = rule.fullmatch(t)
-        if m and (verb == "web" or not JOIN.search(t)):
+        if m and not (SECOND if verb == "web" else JOIN).search(t):
             g = m.groupdict()
             return verb, (g.get("a") or g.get("b") or "").strip()
     return None

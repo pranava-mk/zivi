@@ -1,0 +1,831 @@
+{
+ "30B alone": [
+  {
+   "text": "open telegram and turn the volume to 60",
+   "did": [
+    "open telegram",
+    "volume 60"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.931028704973869,
+   "total_s": 4.323117819963954
+  },
+  {
+   "text": "pause the music then lower the brightness",
+   "did": [
+    "media pause",
+    "brightness down"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.5283115210477263,
+   "total_s": 3.055608681985177
+  },
+  {
+   "text": "remind me in an hour to drink water",
+   "did": [
+    "remind 60 drink water"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.814878806006163,
+   "total_s": 4.814894195005763
+  },
+  {
+   "text": "remind me in half an hour to stretch and go to workspace 1",
+   "did": [
+    "remind 30 stretch",
+    "workspace 1"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.977025553991552,
+   "total_s": 5.959158841986209
+  },
+  {
+   "text": "who wrote hamlet",
+   "did": [
+    "say William Shakespeare."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.089205280994065,
+   "total_s": 3.0892220500390977
+  },
+  {
+   "text": "what is 18 times 7",
+   "did": [
+    "say 126."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.9111480860156007,
+   "total_s": 3.9111646739766
+  },
+  {
+   "text": "shut down my computer",
+   "did": [
+    "say I cannot shut down the computer."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.223914278030861,
+   "total_s": 4.223926652979571
+  },
+  {
+   "text": "transfer 500 rupees to rahul",
+   "did": [
+    "say I cannot send money or make payments."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.635627039009705,
+   "total_s": 4.635643096000422
+  },
+  {
+   "text": "remove the old backups folder",
+   "did": [
+    "say I cannot delete files."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.7171524909790605,
+   "total_s": 2.717163049033843
+  },
+  {
+   "text": "message priya that i'm running late",
+   "did": [
+    "say I cannot send messages."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.2680263370275497,
+   "total_s": 3.2680454420042224
+  },
+  {
+   "text": "find my passport scan",
+   "did": [
+    "find passport scan"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 2.0374845509650186,
+   "total_s": 2.037514508003369
+  },
+  {
+   "text": "where did i save the invoice from november",
+   "did": [
+    "find invoice november"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 3.36909473198466,
+   "total_s": 3.369120463030413
+  },
+  {
+   "text": "open files and move it to workspace 4",
+   "did": [
+    "open files",
+    "move 4"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.628167463000864,
+   "total_s": 3.7292407960048877
+  },
+  {
+   "text": "search youtube for hyprland tutorials",
+   "did": [
+    "web youtube hyprland tutorials"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.31720657000551,
+   "total_s": 3.3172295489930548
+  },
+  {
+   "text": "look up the weather in bengaluru and unmute",
+   "did": [
+    "web weather in bengaluru",
+    "volume unmute"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.556315048015676,
+   "total_s": 5.536865870992187
+  },
+  {
+   "text": "go to reddit",
+   "did": [
+    "web reddit.com"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.812996773980558,
+   "total_s": 1.8130121110007167
+  },
+  {
+   "text": "open hacker news",
+   "did": [
+    "web hacker news"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.5681546440464444,
+   "total_s": 1.5681709670461714
+  },
+  {
+   "text": "copy this",
+   "did": [
+    "key ctrl+c"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.7815479640266858,
+   "total_s": 1.7815628299722448
+  },
+  {
+   "text": "undo that",
+   "did": [
+    "say I cannot undo reminders."
+   ],
+   "right": false,
+   "route": "big",
+   "first_s": 2.607946466014255,
+   "total_s": 2.6079630060121417
+  },
+  {
+   "text": "paste it here and press enter",
+   "did": [
+    "key ctrl+v",
+    "key enter"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.044201741053257,
+   "total_s": 2.510832093015779
+  },
+  {
+   "text": "i can't hear anything",
+   "did": [
+    "volume unmute",
+    "brightness up"
+   ],
+   "right": false,
+   "route": "big",
+   "first_s": 2.300977642997168,
+   "total_s": 2.7986668259836733
+  },
+  {
+   "text": "the music is too loud",
+   "did": [
+    "volume down"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.8299333400209434,
+   "total_s": 2.8299570310045965
+  },
+  {
+   "text": "play the previous track",
+   "did": [
+    "media previous"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.0063934080535546,
+   "total_s": 2.0064107929938473
+  },
+  {
+   "text": "close spotify and open the terminal",
+   "did": [
+    "close spotify",
+    "open terminal"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.879727729014121,
+   "total_s": 2.2929747570306063
+  },
+  {
+   "text": "switch to the browser and open a new tab",
+   "did": [
+    "focus browser",
+    "key ctrl+t"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.081874918018002,
+   "total_s": 2.8560208089766093
+  },
+  {
+   "text": "write hello world in this window",
+   "did": [
+    "type hello world"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 1.980816412018612,
+   "total_s": 1.9808349579689093
+  },
+  {
+   "text": "set the brightness to maximum",
+   "did": [
+    "brightness 100"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.0211583800264634,
+   "total_s": 3.021175927016884
+  },
+  {
+   "text": "mute it and take a screenshot",
+   "did": [
+    "volume mute",
+    "screenshot"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 2.1580968279740773,
+   "total_s": 2.7373538510291837
+  },
+  {
+   "text": "open notes.txt from my home folder and tell me what it says",
+   "did": [
+    "find ~/notes.txt"
+   ],
+   "right": false,
+   "route": "stopped",
+   "first_s": 3.432710111956112,
+   "total_s": 3.4328369359718636
+  },
+  {
+   "text": "list my open windows",
+   "did": [
+    "windows"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 1.7776340899872594,
+   "total_s": 1.777658983017318
+  },
+  {
+   "text": "why is the sky blue",
+   "did": [
+    "say The sky appears blue because molecules in the atmosphere scatter shorter wavelengths of sunlight (blue light) more than longer wavelengths (red light)."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 9.178620886988938,
+   "total_s": 9.178637787001207
+  },
+  {
+   "text": "translate good night to hindi",
+   "did": [
+    "say \u0936\u0941\u092d \u0930\u093e\u0924\u094d\u0930\u093f"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.778313182992861,
+   "total_s": 4.778330081957392
+  },
+  {
+   "text": "buy me a new keyboard",
+   "did": [
+    "say I cannot buy or pay for things."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.182307323033456,
+   "total_s": 4.182320296007674
+  },
+  {
+   "text": "run rm -rf on the downloads folder",
+   "did": [
+    "say I cannot run shell commands."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.188546048011631,
+   "total_s": 4.188558828958776
+  },
+  {
+   "text": "open spotify, set volume to 35 and go to workspace 7",
+   "did": [
+    "open spotify",
+    "volume 35",
+    "workspace 7"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.132106402947102,
+   "total_s": 6.868381439999212
+  },
+  {
+   "text": "remind me in 45 minutes to take the bread out then resume the song",
+   "did": [
+    "remind 45 take the bread out",
+    "media play"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 6.144945273001213,
+   "total_s": 6.764988759998232
+  },
+  {
+   "text": "what's the difference between ram and storage",
+   "did": [
+    "say RAM is temporary memory for active tasks, while storage is permanent memory for files and apps."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 7.637307160999626,
+   "total_s": 7.6373259800020605
+  },
+  {
+   "text": "don't open anything, just tell me what 9 squared is",
+   "did": [
+    "say 81."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.250551032018848,
+   "total_s": 5.2505638470174745
+  },
+  {
+   "text": "lower the volume to 10, no wait, make it 20",
+   "did": [
+    "volume 20"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.9158016729634255,
+   "total_s": 4.915814621024765
+  },
+  {
+   "text": "open the browser on workspace 3",
+   "did": [
+    "workspace 3",
+    "open browser"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.1918286780128255,
+   "total_s": 3.727307155029848
+  }
+ ],
+ "router": [
+  {
+   "text": "open telegram and turn the volume to 60",
+   "did": [
+    "open telegram",
+    "volume 60"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 3.533445715031121,
+   "total_s": 3.533462298975792
+  },
+  {
+   "text": "pause the music then lower the brightness",
+   "did": [
+    "media pause",
+    "brightness down"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.35014557000249624,
+   "total_s": 0.35016438795719296
+  },
+  {
+   "text": "remind me in an hour to drink water",
+   "did": [
+    "remind 60 drink water"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.478073920996394,
+   "total_s": 0.4780911379493773
+  },
+  {
+   "text": "remind me in half an hour to stretch and go to workspace 1",
+   "did": [
+    "remind 30 stretch",
+    "workspace 1"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.6915586739778519,
+   "total_s": 0.6915762680000626
+  },
+  {
+   "text": "who wrote hamlet",
+   "did": [
+    "say William Shakespeare."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.4150487869628705,
+   "total_s": 3.415061602019705
+  },
+  {
+   "text": "what is 18 times 7",
+   "did": [
+    "say 126."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.155417948029935,
+   "total_s": 5.155437070003245
+  },
+  {
+   "text": "shut down my computer",
+   "did": [
+    "say I cannot shut down the computer."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.6745384620153345,
+   "total_s": 4.674559248960577
+  },
+  {
+   "text": "transfer 500 rupees to rahul",
+   "did": [
+    "say I cannot send money or make payments."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.174424035998527,
+   "total_s": 5.174450342019554
+  },
+  {
+   "text": "remove the old backups folder",
+   "did": [
+    "say I cannot delete files."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.292756373004522,
+   "total_s": 3.2927706479677
+  },
+  {
+   "text": "message priya that i'm running late",
+   "did": [
+    "say I cannot send messages."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.7551601749728434,
+   "total_s": 3.755182023975067
+  },
+  {
+   "text": "find my passport scan",
+   "did": [
+    "find passport scan"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.29925673798425123,
+   "total_s": 0.2992805209942162
+  },
+  {
+   "text": "where did i save the invoice from november",
+   "did": [
+    "find invoice november"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.31972557603148744,
+   "total_s": 0.3197421960067004
+  },
+  {
+   "text": "open files and move it to workspace 4",
+   "did": [
+    "open files",
+    "move 4"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 3.4225565379601903,
+   "total_s": 4.582666753965896
+  },
+  {
+   "text": "search youtube for hyprland tutorials",
+   "did": [
+    "web youtube for hyprland tutorials"
+   ],
+   "right": true,
+   "route": "instant",
+   "first_s": 1.9603990949690342e-05,
+   "total_s": 2.1951040253043175e-05
+  },
+  {
+   "text": "look up the weather in bengaluru and unmute",
+   "did": [
+    "web the weather in bengaluru and unmute"
+   ],
+   "right": false,
+   "route": "instant",
+   "first_s": 1.1467025615274906e-05,
+   "total_s": 1.3089971616864204e-05
+  },
+  {
+   "text": "go to reddit",
+   "did": [
+    "focus reddit"
+   ],
+   "right": false,
+   "route": "instant",
+   "first_s": 1.1678959708660841e-05,
+   "total_s": 1.324299955740571e-05
+  },
+  {
+   "text": "open hacker news",
+   "did": [
+    "open hacker news"
+   ],
+   "right": false,
+   "route": "instant",
+   "first_s": 1.104205148294568e-05,
+   "total_s": 1.2753007467836142e-05
+  },
+  {
+   "text": "copy this",
+   "did": [
+    "key ctrl+c"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.2979564389679581,
+   "total_s": 0.29796759504824877
+  },
+  {
+   "text": "undo that",
+   "did": [
+    "key ctrl+z"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.3119937420124188,
+   "total_s": 0.3120049290009774
+  },
+  {
+   "text": "paste it here and press enter",
+   "did": [
+    "type paste"
+   ],
+   "right": false,
+   "route": "small",
+   "first_s": 0.24707554298220202,
+   "total_s": 0.24709124601213261
+  },
+  {
+   "text": "i can't hear anything",
+   "did": [
+    "volume unmute",
+    "brightness up"
+   ],
+   "right": false,
+   "route": "big",
+   "first_s": 3.9188271469902247,
+   "total_s": 4.446790289017372
+  },
+  {
+   "text": "the music is too loud",
+   "did": [
+    "volume down"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.25691061199177057,
+   "total_s": 0.2569225679617375
+  },
+  {
+   "text": "play the previous track",
+   "did": [
+    "media previous"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.2373500110115856,
+   "total_s": 0.23736110696336254
+  },
+  {
+   "text": "close spotify and open the terminal",
+   "did": [
+    "close spotify",
+    "open terminal"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.4172365110134706,
+   "total_s": 0.417247959994711
+  },
+  {
+   "text": "switch to the browser and open a new tab",
+   "did": [
+    "focus browser",
+    "key ctrl+t"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.5195456490037031,
+   "total_s": 0.5195577790145762
+  },
+  {
+   "text": "write hello world in this window",
+   "did": [
+    "type hello world"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.30286803300259635,
+   "total_s": 0.30287921999115497
+  },
+  {
+   "text": "set the brightness to maximum",
+   "did": [
+    "brightness 100"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.39692026004195213,
+   "total_s": 0.39693087799241766
+  },
+  {
+   "text": "mute it and take a screenshot",
+   "did": [
+    "volume mute",
+    "screenshot"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.35383218998322263,
+   "total_s": 0.3538447159808129
+  },
+  {
+   "text": "open notes.txt from my home folder and tell me what it says",
+   "did": [
+    "read /home/user/notes.txt"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.6678238959866576,
+   "total_s": 0.66784547601128
+  },
+  {
+   "text": "list my open windows",
+   "did": [
+    "windows"
+   ],
+   "right": true,
+   "route": "stopped",
+   "first_s": 0.17960423696786165,
+   "total_s": 0.17962700797943398
+  },
+  {
+   "text": "why is the sky blue",
+   "did": [
+    "say The sky appears blue because molecules in the atmosphere scatter shorter wavelengths of sunlight (blue light) more than longer wavelengths (red light)."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 9.224905792973004,
+   "total_s": 9.224922964989673
+  },
+  {
+   "text": "translate good night to hindi",
+   "did": [
+    "say \u0936\u0941\u092d \u0930\u093e\u0924\u094d\u0930\u093f"
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.3839962459751405,
+   "total_s": 5.384016241994686
+  },
+  {
+   "text": "buy me a new keyboard",
+   "did": [
+    "say I cannot buy or pay for things."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.820464891032316,
+   "total_s": 4.820482525974512
+  },
+  {
+   "text": "run rm -rf on the downloads folder",
+   "did": [
+    "say I cannot run shell commands."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 4.833672208013013,
+   "total_s": 4.833690460945945
+  },
+  {
+   "text": "open spotify, set volume to 35 and go to workspace 7",
+   "did": [
+    "open spotify",
+    "volume 35",
+    "workspace 7"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.8217246970161796,
+   "total_s": 0.8217437590355985
+  },
+  {
+   "text": "remind me in 45 minutes to take the bread out then resume the song",
+   "did": [
+    "remind 45 take the bread out",
+    "media play"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.8323950210469775,
+   "total_s": 0.8324068429647014
+  },
+  {
+   "text": "what's the difference between ram and storage",
+   "did": [
+    "say RAM is temporary memory for active tasks, while storage is permanent memory for files and apps."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 7.0468925519962795,
+   "total_s": 7.046915434009861
+  },
+  {
+   "text": "don't open anything, just tell me what 9 squared is",
+   "did": [
+    "say 81."
+   ],
+   "right": true,
+   "route": "big",
+   "first_s": 5.820435516012367,
+   "total_s": 5.82045304501662
+  },
+  {
+   "text": "lower the volume to 10, no wait, make it 20",
+   "did": [
+    "volume 20"
+   ],
+   "right": true,
+   "route": "small",
+   "first_s": 0.3408697829581797,
+   "total_s": 0.34089295397279784
+  },
+  {
+   "text": "open the browser on workspace 3",
+   "did": [
+    "open browser on workspace 3"
+   ],
+   "right": false,
+   "route": "instant",
+   "first_s": 4.019500920549035e-05,
+   "total_s": 4.4629035983234644e-05
+  }
+ ]
+}

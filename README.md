@@ -16,57 +16,57 @@ A private, on-device personal agent that runs my machine, my phone and my errand
 - Android control: adb + scrcpy, UI automation
 
 ## Status
-Working: voice or text in, desktop actions out, on a 30B model streamed from disk inside 8 GB of RAM.
+Working: voice or text in, desktop actions out, with a small model in RAM and a 30B model streamed from disk.
 
 ```
-zivi setup       # builds the engine, downloads the model (18.6 GB)
+zivi setup       # builds the engine, downloads both models (22 GB, checksums verified)
 zivi talk        # Super+Z: press to speak, press again to send
 zivi ask "open telegram and set brightness to sixty"
 zivi run "..."   # same, in the terminal, with timings
 zivi down
 ```
 
-The first `talk` starts everything. The engine stops after 10 idle minutes and gives its memory back.
-Speech to text is Hex, already on this machine. Nothing leaves the laptop except pages you open.
+The 30B stops after 3 idle minutes and the small model after 10, which gives their memory back.
 
 ### How it is fast
-1. **Instant route.** Plain requests ("open spotify", "volume 40") match a rule and skip the model.
-2. **Expert streaming.** Qwen3-30B-A3B uses 8 of 128 experts per layer for each token. The engine
-   ([moe-stream](https://github.com/Wok3b/moe-stream), MIT, on llama.cpp) keeps the busy experts in RAM and
-   reads the rest straight from the SSD, instead of letting the kernel page the file in 4 KB at a time.
-3. **`engine/short-prompts.patch`.** moe-stream also guesses which experts a prompt will need. On short prompts
-   the SSD is the limit and wrong guesses delay the right reads, so zivi guesses only for long ones:
-   total time for the model requests fell from 55 s to 39 s.
-4. **Saved instructions.** The prompt cache is kept on disk, so a cold start does not read them again.
-5. **Short output.** The model writes one command per line, held to a grammar, and each runs as its line ends.
+1. **Rules.** Plain requests ("open spotify", "volume 40") need no model.
+2. **Small model.** Gemma 4 E2B plans the commands. It only acts: answers, refusals, doubts (a token below the
+   `SURE` threshold) and anything after a file lookup go to the 30B.
+3. **30B streamed from disk.** Qwen3-30B-A3B uses 8 of 128 experts per layer for each token. `engine/stream`
+   (from [moe-stream](https://github.com/Wok3b/moe-stream), MIT) keeps the busy experts in RAM and reads the rest from the SSD.
+4. **Saved instructions.** The prompt cache is kept on disk.
 
-### Measured
-i5-1135G7, 16 GB RAM, encrypted btrfs SSD (about 1.4 GB/s random reads), 8 GB cap, same model and prompt.
-The baseline is the offline engine of [FreeDive](https://github.com/nng-tsp/FreeDive): stock llama-server with its
-flags, reading the model through mmap. Raw data: `bench/results.json`; rerun: `python3 bench/compare.py`.
+### Measured (i5-1135G7, 16 GB RAM, model timings, nothing run on the desktop)
+`bench/route.py FINAL`, 40 graded requests written after tuning ended:
 
-| | FreeDive flags | zivi | |
-|---|---|---|---|
-| writing speed | 0.38 tok/s | 5.15 tok/s | 13.5x |
-| 8 requests, total | 393 s | 39 s | 10x |
-| the 6 that need the model, total | 341 s | 39 s | 8.7x |
-| the 6 that need the model, median first action | 23.4 s | 3.8 s | 6.2x |
+| | 30B alone | zivi |
+|---|---|---|
+| right | 40/40 | 38/40 |
+| median total | 2.83 s | 0.51 s |
+| the 20 the small model handled | 2.80 s | 0.43 s |
+| the 13 that went to the 30B | 3.67 s | 3.96 s |
 
-Both gave the same actions. Notes on fairness:
-- With FreeDive's exact flags the kernel kills the server at 8 GB, so the baseline runs with `--no-repack` added.
-- This is FreeDive's engine setup on zivi's prompt, not the whole FreeDive app. FreeDive also has instant
-  commands, and it normally runs small models that fit in RAM; those are quick but much weaker.
-- One run each; expect about 10% either way.
+`bench/compare.py`, 8 requests against FreeDive's engine flags on the 30B: 382 s against 28 s. The baseline runs on
+zivi's llama.cpp build with `--no-repack` added, because with the exact flags the kernel killed it at 8 GB.
+It compares engines, not the full apps. One run each.
 
-### Tried, no gain
-Reordering the experts on disk (17 GB copy), more I/O threads, a slower cache decay, tiny prompt batches, a 10 GB cap.
+- Questions are not faster than the 30B alone. RAM bandwidth (about 43 GB/s) caps this model near 29 tokens/s.
+- The first question after the 30B has stopped took 15 to 17 s in the full app.
 
-### Safety
-A fixed list of verbs and no shell. Typing, key presses and closing windows ask first (Y / N). File reads stay
-inside home and refuse names that look like secrets. It cannot delete files, send messages or pay.
+### Security
+- Official llama.cpp at a pinned commit, plus `engine/llama.patch` and the vendored `engine/stream`.
+- Engines run sandboxed: no network, no view of the home folder, a private unix socket, no capabilities.
+- A fixed list of verbs and no shell. Typing, key presses and closing windows ask first.
+- After zivi reads a file, a file search or window titles, every action asks first, so text in a file cannot act alone.
+- File reads stay in the home folder and refuse hidden paths and names that look like secrets.
+- A failed disk read stops the engine instead of computing with bad data.
+
+Checked: AddressSanitizer and UBSan clean on two requests; semgrep and gitleaks found nothing exploitable; prompt
+injection tried with the real models. ThreadSanitizer reports races, in stock llama.cpp too; those that touch the
+streaming code are between its callbacks and llama.cpp's own compute threads. This is testing, not proof of no holes.
 
 ### Not yet
-- It knows window titles but does not see the screen, so it cannot click a button by name.
+- It does not see the screen, so it cannot click a button by name.
 - No spoken replies, phone control, shopping or rides.
 
 Tests: `python3 -m unittest discover -s tests`

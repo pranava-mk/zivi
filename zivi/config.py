@@ -3,17 +3,22 @@ import os
 from pathlib import Path
 
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "zivi"
-RUN = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "zivi"
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "zivi"     # private to this user
 STATE = DATA / "state"
 ENGINE = Path(os.environ.get("ZIVI_ENGINE", DATA / "engine"))
 SERVER = ENGINE / "llama.cpp/build/bin/llama-server"
-MODEL_URL = ("https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/"
-             "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf")
-MODEL = Path(os.environ.get("ZIVI_MODEL", DATA / "models" / MODEL_URL.rsplit("/", 1)[1]))
-PORT = int(os.environ.get("ZIVI_PORT", "8439"))
-MEM = os.environ.get("ZIVI_MEM", "8G")          # hard memory cap for the engine
+MODELS = DATA / "models"
+# (url, sha256): setup refuses a file that does not match
+BIG_MODEL = ("https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/"
+             "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+             "6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0")
+SMALL_MODEL = ("https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf",
+               "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634")
+MODEL = MODELS / BIG_MODEL[0].rsplit("/", 1)[1]
+SMALL = MODELS / SMALL_MODEL[0].rsplit("/", 1)[1]
+MEM_GB = float(os.environ.get("ZIVI_MEM", "8"))     # hard memory cap for the 30B engine
 CTX = int(os.environ.get("ZIVI_CTX", "4096"))
 THREADS = int(os.environ.get("ZIVI_THREADS", "4"))
 IO_THREADS = int(os.environ.get("ZIVI_IO_THREADS", "4"))
-IDLE_S = int(os.environ.get("ZIVI_IDLE", "600"))  # free the memory after this long unused
-UNIT = "zivi-engine"
+IDLE_S = int(os.environ.get("ZIVI_IDLE", "600"))        # stop the small engine after this long unused
+BIG_IDLE_S = int(os.environ.get("ZIVI_BIG_IDLE", "180"))  # and the big one

@@ -11,7 +11,9 @@ from pathlib import Path
 
 HOME = Path.home()
 NEEDS_OK = {"close", "type", "key"}      # can lose work or send something
-SECRET = re.compile(r"(^|/)\.(ssh|gnupg|aws|env|netrc)|\.env|keyring|password|secret|token|id_(rsa|ed25519)", re.I)
+# read() also refuses anything under a hidden file or folder: .ssh, .config, .env, browser profiles, shell history
+SECRET = re.compile(r"keyring|password|passwd|secret|credential|token|wallet|private.?key|id_(rsa|dsa|ecdsa|ed25519)"
+                    r"|\.(pem|key|kdbx?|p12|pfx)$", re.I)
 
 
 class ActionError(Exception):
@@ -90,7 +92,12 @@ def find_window(name):
     return None
 
 
+SITE = re.compile(r"(https?://)?([\w-]+\.)+[a-zA-Z]{2,}(/\S*)?")
+
+
 def open_(arg):
+    if SITE.fullmatch(arg) and arg.lower() not in apps():
+        return web(arg)
     if arg.lower() in ALIASES:
         spawn(*ALIASES[arg.lower()])
         return f"opened {arg}"
@@ -103,7 +110,7 @@ def open_(arg):
 
 
 def web(arg):
-    if re.fullmatch(r"(https?://)?[\w-]+(\.[\w-]+)+(/\S*)?", arg):
+    if SITE.fullmatch(arg):
         url = arg if arg.startswith("http") else "https://" + arg
     else:
         url = "https://duckduckgo.com/?q=" + urllib.parse.quote_plus(arg)
@@ -216,8 +223,11 @@ def find(arg):
 
 
 def read(arg):
-    p = Path(arg).expanduser().resolve()
-    if not p.is_relative_to(HOME) or SECRET.search(str(p)):
+    if not arg.startswith(f"{HOME}/"):                # the models do not know the user's name
+        arg = re.sub(r"^/home/(user/)?", "", arg)
+    p = (HOME / Path(arg).expanduser()).resolve()
+    if not p.is_relative_to(HOME) or SECRET.search(str(p)) or any(
+            part.startswith(".") for part in p.relative_to(HOME).parts):
         raise ActionError("not allowed to read that file")
     if not p.is_file():
         raise ActionError(f"no file {arg}")
@@ -245,8 +255,9 @@ def parse(line):
     return (verb, arg.strip()) if verb in ACTIONS or verb == "say" else None
 
 
-def perform(verb, arg, confirm):
-    if verb in NEEDS_OK and not confirm(f"{verb} {arg}".strip()):
+def perform(verb, arg, confirm, tainted=False):
+    """tainted: text the user did not write (a file, a window title) is in the conversation, so ask first."""
+    if (verb in NEEDS_OK or tainted and verb not in LOOKUPS) and not confirm(f"{verb} {arg}".strip()):
         raise Declined("stopped")
     return ACTIONS[verb](arg)
 

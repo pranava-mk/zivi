@@ -17,7 +17,7 @@ gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as Layer  # noqa: E402
 
 from . import config as c, engine, voice  # noqa: E402
-from .agent import SYSTEM, Agent  # noqa: E402
+from .agent import Agent, prompt  # noqa: E402
 
 SOCK = c.RUN / "zivi.sock"
 HIDE_MS = 6000
@@ -47,7 +47,8 @@ class Overlay:
         self.answer = self.hide_id = self.rec_id = None
         self.answered = threading.Event()
         self.lines = []
-        self.agent = Agent(show=lambda t: GLib.idle_add(self.add, t), confirm=self.confirm, chat=self.chat)
+        self.agent = Agent(show=lambda t: GLib.idle_add(self.add, t), confirm=self.confirm,
+                           partial=lambda t: GLib.idle_add(self.partial, t))
         self.used = time.monotonic()
         GLib.timeout_add_seconds(30, self.idle)
         self.css = Gtk.CssProvider()
@@ -71,16 +72,20 @@ class Overlay:
         keys.connect("key-pressed", self.on_key)
         self.win.add_controller(keys)
 
-    def chat(self, *args, **kw):
-        warm()
-        return engine.chat(*args, **kw)
-
     def idle(self):
-        """Give the engine's memory back when nobody is using it."""
-        if time.monotonic() - self.used > c.IDLE_S and not self.busy.locked():
-            engine.stop()
-            self.used = float("inf")
+        """Give memory back when nobody is using it, the big engine first."""
+        unused = time.monotonic() - self.used
+        if not self.busy.locked():
+            if unused > c.BIG_IDLE_S and engine.BIG.active():
+                engine.BIG.stop()
+            if unused > c.IDLE_S and engine.SMALL.active():
+                engine.SMALL.stop()
         return True
+
+    def partial(self, text):
+        """An answer while it is being written."""
+        if self.busy.locked():
+            self.card(self.heard.get_text(), "\n".join([*self.lines[-5:], text]))
 
     def card(self, heard="", body="", hint="", hide=False):
         self.css.load_from_string(theme())
@@ -107,7 +112,7 @@ class Overlay:
     def confirm(self, what):
         self.answer = False
         self.answered.clear()
-        GLib.idle_add(self.ask, what)
+        GLib.idle_add(self.ask, "".join(ch for ch in what if ch.isprintable()))
         self.answered.wait(20)
         GLib.idle_add(self.release)
         threading.Event().wait(0.2)      # keyboard focus goes back to the app first
@@ -155,6 +160,8 @@ class Overlay:
 
     def _work(self, text):
         if not self.busy.acquire(blocking=False):
+            GLib.idle_add(self.hint.set_text, "Still busy with this one, ask again in a moment")
+            GLib.idle_add(self.hint.set_visible, True)
             return
         self.lines, self.used = [], time.monotonic()
         try:
@@ -197,22 +204,13 @@ def listen(ui):
             GLib.idle_add(ui.work, msg[4:])
 
 
-warming = threading.Lock()
-
-
 def warm():
-    """Start the engine and get the instructions into its prompt cache. Does nothing when it is up."""
-    with warming:
-        if not engine.healthy():
-            _warm()
-
-
-def _warm():
-    engine.start()
-    if not engine.slot("restore"):
-        engine.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": "hi"}], max_tokens=1)
-        engine.slot("save")
-    print("engine ready", flush=True)
+    """The small engine, ready before you finish speaking. The 30B starts when it is needed."""
+    try:
+        engine.SMALL.warm(prompt())
+        print("ready", flush=True)
+    except (OSError, RuntimeError) as e:
+        print(f"warm: {e}", flush=True)
 
 
 def main():

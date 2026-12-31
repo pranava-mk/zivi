@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# Build the streaming engine: moe-stream (MIT, github.com/Wok3b/moe-stream) at a pinned commit.
+# Build llama-server: official llama.cpp at a pinned commit + engine/llama.patch + engine/stream (vendored).
 set -euo pipefail
-pin=b4d3679f1a255a6208bc243ebd53d4c8f6a165da
-dir="${XDG_DATA_HOME:-$HOME/.local/share}/zivi/engine"
-if [[ ! -d $dir/.git ]]; then
-  git clone -q https://github.com/Wok3b/moe-stream "$dir"
+tag=b13853
+commit=12994e6f6b5456ad374b9f48846cbfe493cbae04
+here=$(dirname "$(readlink -f "$0")")
+src="${XDG_DATA_HOME:-$HOME/.local/share}/zivi/engine/llama.cpp"
+if [[ ! -d $src/.git ]]; then
+  git clone -q --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp "$src"
 fi
-git -C "$dir" fetch -q origin
-[[ $(git -C "$dir" rev-parse HEAD) == "$pin" ]] || git -C "$dir" checkout -q "$pin"
-patch="$(dirname "$(readlink -f "$0")")/short-prompts.patch"
-git -C "$dir" apply --reverse --check "$patch" 2>/dev/null || git -C "$dir" apply "$patch"
-git -C "$dir" submodule update --init --depth 1
-cd "$dir"
-# The web UI is off: it is fetched from the network at build time and zivi does not use it.
-./build.sh -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
-echo "engine ready: $dir/llama.cpp/build/bin/llama-server"
+[[ $(git -C "$src" rev-parse HEAD) == "$commit" ]] || { echo "llama.cpp is not at $commit; delete $src and run again" >&2; exit 1; }
+git -C "$src" reset -q --hard
+git -C "$src" apply "$here/llama.patch"
+harden="-D_FORTIFY_SOURCE=3 -fstack-protector-strong -fstack-clash-protection -fcf-protection"
+link="-Wl,-z,relro,-z,now"
+# No TLS, UI, RPC or downloads: the engine only ever answers on a private unix socket.
+cmake -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_RPC=OFF \
+  -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_FLAGS="$harden" -DCMAKE_CXX_FLAGS="$harden" \
+  -DCMAKE_EXE_LINKER_FLAGS="-pie $link" -DCMAKE_SHARED_LINKER_FLAGS="$link" -DMOE_STREAM_DIR="$here/stream" "$@"
+cmake --build "$src/build" -j "$(nproc)" --target llama-server
+echo "engine ready: $src/build/bin/llama-server"

@@ -1,0 +1,301 @@
+diff --git c/CMakeLists.txt i/CMakeLists.txt
+index 786442186..2afd1c5d9 100644
+--- c/CMakeLists.txt
++++ i/CMakeLists.txt
+@@ -255,6 +255,14 @@ if (LLAMA_BUILD_COMMON AND LLAMA_BUILD_TOOLS)
+     add_subdirectory(tools)
+ endif()
+ 
++# zivi: the expert cache (engine/stream in the zivi repository) is built into llama-server
++set(MOE_STREAM_DIR "" CACHE PATH "directory with expert_cache.cpp")
++if (MOE_STREAM_DIR AND TARGET server-context)
++    target_sources(server-context PRIVATE ${MOE_STREAM_DIR}/expert_cache.cpp)
++    target_include_directories(server-context PRIVATE ${MOE_STREAM_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
++    target_compile_definitions(server-context PRIVATE LLAMA_MOE_STREAM)
++endif()
++
+ if (LLAMA_BUILD_APP)
+     add_subdirectory(app)
+ endif()
+diff --git c/include/llama.h i/include/llama.h
+index 8b2afec88..d9b7cd5c7 100644
+--- c/include/llama.h
++++ i/include/llama.h
+@@ -215,6 +215,16 @@ extern "C" {
+         LLAMA_LOAD_MODE_DIRECT_IO  =  4, // use direct I/O if available
+     };
+ 
++    // moe-stream: expert cache. Register a cache tensor [ne0, ne1, n_slots] of the same type as an
++    // MoE expert tensor `orig` [ne0, ne1, n_expert]. For batches of at most `max_tokens` tokens the
++    // graph runs the expert matmuls on `cache`, addressed by the "ffn_moe_slot_ids-<il>" tensor,
++    // which the runtime rewrites in place (expert id -> slot) from its eval callback.
++    LLAMA_API void llama_expert_cache_register(const struct ggml_tensor * orig, struct ggml_tensor * cache, int32_t max_tokens);
++    // moe-stream: for batches above max_tokens, run on `stream` instead: same shape as `orig`, all experts, which
++    // the runtime fills before the layer runs. "ffn_moe_slot_ids-<il>" keeps the real expert ids in this case.
++    LLAMA_API void llama_expert_cache_register_stream(const struct ggml_tensor * orig, struct ggml_tensor * stream);
++    LLAMA_API void llama_expert_cache_clear(void);
++
+     LLAMA_API const char * llama_load_mode_name(enum llama_load_mode load_mode);
+     LLAMA_API enum llama_load_mode llama_load_mode_from_str(const char * str);
+ 
+diff --git c/src/llama-graph.cpp i/src/llama-graph.cpp
+index 709bdd7f8..7bc1ad989 100644
+--- c/src/llama-graph.cpp
++++ i/src/llama-graph.cpp
+@@ -21,6 +21,8 @@
+ #include <cmath>
+ #include <algorithm>
+ #include <array>
++#include <mutex>
++#include <unordered_map>
+ #include <cstring>
+ #include <numeric>
+ #include <random>
+@@ -2061,6 +2063,46 @@ void llm_graph_context::set_prec_mm_id(ggml_tensor * res, const ggml_tensor * w)
+     prec_policy.apply(res, w);
+ }
+ 
++// moe-stream: expert cache registry (see llama_expert_cache_register in llama.h)
++namespace {
++struct expert_cache_entry {
++    ggml_tensor * cache      = nullptr;
++    int32_t       max_tokens = 0;
++    ggml_tensor * stream     = nullptr; // batches above max_tokens
++};
++std::unordered_map<const ggml_tensor *, expert_cache_entry> g_expert_cache;
++std::mutex g_expert_cache_mutex;
++
++ggml_tensor * expert_cache_lookup(const ggml_tensor * orig, int64_t n_tokens) {
++    if (!orig) {
++        return nullptr;
++    }
++    std::lock_guard<std::mutex> lock(g_expert_cache_mutex);
++    const auto it = g_expert_cache.find(orig);
++    if (it == g_expert_cache.end()) {
++        return nullptr;
++    }
++    return n_tokens <= it->second.max_tokens ? it->second.cache : it->second.stream;
++}
++} // namespace
++
++void llama_expert_cache_register(const ggml_tensor * orig, ggml_tensor * cache, int32_t max_tokens) {
++    std::lock_guard<std::mutex> lock(g_expert_cache_mutex);
++    auto & e = g_expert_cache[orig];
++    e.cache      = cache;
++    e.max_tokens = max_tokens;
++}
++
++void llama_expert_cache_register_stream(const ggml_tensor * orig, ggml_tensor * stream) {
++    std::lock_guard<std::mutex> lock(g_expert_cache_mutex);
++    g_expert_cache[orig].stream = stream;
++}
++
++void llama_expert_cache_clear(void) {
++    std::lock_guard<std::mutex> lock(g_expert_cache_mutex);
++    g_expert_cache.clear();
++}
++
+ ggml_tensor * llm_graph_context::build_lora_mm_id(
+           ggml_tensor * w,   // ggml_tensor * as
+           ggml_tensor * cur, // ggml_tensor * b
+@@ -2078,10 +2120,13 @@ ggml_tensor * llm_graph_context::build_lora_mm_id(
+         cur_mm = build_f32_input(cur_mm);
+     }
+ 
++    // moe-stream: slots without the MoE cache address the registered cache tensor
++    ggml_tensor * streamed = slots != nullptr && !cached ? expert_cache_lookup(w, cur->ne[2]) : nullptr;
++
+     // the experts in the MoE cache are selected by their slots
+     ggml_tensor * res = slots == nullptr ?
+         ggml_mul_mat_id_ext(ctx0, w, cur_mm, ids, w_s, x_s) :
+-        ggml_mul_mat_id_ext(ctx0, cached ? moe_cache->get_experts(w, il) : w, cur_mm, slots,
++        ggml_mul_mat_id_ext(ctx0, cached ? moe_cache->get_experts(w, il) : (streamed ? streamed : w), cur_mm, slots,
+             w_s ? (cached ? moe_cache->get_scales(w, LLAMA_MOE_CACHE_SCALE_WEIGHT, il) : w_s) : nullptr,
+             x_s ? (cached ? moe_cache->get_scales(w, LLAMA_MOE_CACHE_SCALE_INPUT,  il) : x_s) : nullptr);
+ 
+@@ -2880,8 +2925,25 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+         return experts;
+     };
+ 
++    // moe-stream: if the runtime registered cache tensors for this layer's experts, run the expert matmuls on them,
++    // addressed by slot ids. The runtime rewrites "ffn_moe_slot_ids" in place (expert id -> slot) from its eval
++    // callback, after loading any missing experts. Batches above max_tokens run on the layer's stream tensor instead;
++    // the callback then only waits for the experts and leaves the ids alone. Biases and LoRA keep the real expert ids;
++    // per-expert scales would be read by slot, so models that have them are not streamed.
++    ggml_tensor * stream_ids = nullptr;
++    if (cache.slots == nullptr) {
++        bool ok = true;
++        for (const ggml_tensor * w : { gate_up_exps, gate_up_exps ? nullptr : up_exps, gate_up_exps ? nullptr : gate_exps, down_exps }) {
++            ok = ok && (!w || (expert_cache_lookup(w, n_tokens) && !get_weight_scale(w) && !get_input_scale(w)));
++        }
++        if (ok) {
++            stream_ids = ggml_dup(ctx0, selected_experts);
++            cb(stream_ids, "ffn_moe_slot_ids", il);
++        }
++    }
++
+     ggml_tensor * experts = cache.slots == nullptr ?
+-        build_experts(cur, selected_experts, nullptr, true) :
++        build_experts(cur, selected_experts, stream_ids, stream_ids == nullptr) :
+         moe_cache->build_experts(*this, cache, cur, selected_experts,
+                 [](ggml_tensor * cur, ggml_tensor * ids, ggml_tensor * mm_ids, bool cached, void * user_data) {
+                     return (*static_cast<decltype(build_experts) *>(user_data))(cur, ids, mm_ids, cached);
+diff --git c/src/llama-model-loader.cpp i/src/llama-model-loader.cpp
+index 43d001b4d..dff1041b3 100644
+--- c/src/llama-model-loader.cpp
++++ i/src/llama-model-loader.cpp
+@@ -1504,6 +1504,12 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+         return NULL;
+     }
+ 
++    // moe-stream: with --lazy-mode on, MoE expert tensors stay on disk and are streamed on demand
++    // (no load-time prefetch), see tools/moe-run for the predictive prefetch that pairs with this
++    if (lazy.mode == LLAMA_LAZY_MODE_ON && tn.str().find("_exps.weight") != std::string::npos) {
++        flags |= TENSOR_READ_LAZY;
++    }
++
+     if (flags & TENSOR_READ_LAZY) {
+         // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
+         is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()));
+diff --git c/tools/server/server-context.cpp i/tools/server/server-context.cpp
+index 02467d7f6..c7f39141b 100644
+--- c/tools/server/server-context.cpp
++++ i/tools/server/server-context.cpp
+@@ -24,6 +24,9 @@
+ #include "mtmd.h"
+ #include "mtmd-helper.h"
+ #include "base64.hpp"
++#ifdef LLAMA_MOE_STREAM
++#include "expert_cache.h" // built in by moe-stream (CMakeLists.txt)
++#endif
+ 
+ #include <algorithm>
+ #include <cstddef>
+@@ -35,6 +38,8 @@
+ #include <random>
+ #include <utility>
+ #include <fstream>
++#include <climits>
++#include <cstring>
+ 
+ // fix problem with std::min and std::max
+ #if defined(_WIN32)
+@@ -47,6 +52,71 @@
+ 
+ constexpr int HTTP_POLLING_SECONDS = 1;
+ 
++#ifdef LLAMA_MOE_STREAM
++// moe-stream: with MOE_CACHE_SLOTS > 0 or auto, MoE experts come from an explicit cache (examples/moe-run) instead of
++// the mmap: small batches from the slots, larger ones (prompt processing) through two layer buffers unless
++// MOE_STREAM_PREFILL=0, which get the predicted and picked experts, or whole layers for batches picking at least
++// MOE_STREAM_FULL of them (default 1 with prefetch, else 0.5). Single tokens prefetch the next layer's likely
++// experts (MOE_PREFETCH_DEPTH, default 1, 0 = off; MOE_PREFETCH_WIDTH). MOE_CACHE_LFU is the eviction
++// half-life in tokens (default 8, 0 = LRU). MOE_IO_THREADS, MOE_CACHE_MAX_TOKENS and MOE_EXPERTS_FILE (bundled
++// sidecar) are optional. The warm-up decode is skipped unless MOE_WARMUP=1.
++struct moe_stream {
++    expert_cache ec;
++    int          last_il = INT_MAX;
++    uint64_t     token   = 0;
++};
++
++static std::unique_ptr<moe_stream> g_moe_stream;
++
++// layer index of "<base>-<il>", or -1; rejects derived names like "... (reshaped)"
++static int moe_stream_layer(const char * name, const char * base) {
++    const size_t n = strlen(base);
++    if (strncmp(name, base, n) != 0 || name[n] != '-') {
++        return -1;
++    }
++    const char * num = name + n + 1;
++    if (*num == 0 || strspn(num, "0123456789") != strlen(num)) {
++        return -1;
++    }
++    return atoi(num);
++}
++
++static bool moe_stream_cb_eval(ggml_tensor * t, bool ask, void * user_data) {
++    auto * ms = (moe_stream *) user_data;
++    int il = moe_stream_layer(t->name, "ffn_moe_slot_ids");
++    if (il >= 0) {
++        if (ask) {
++            return true;
++        }
++        if (il <= ms->last_il) {
++            ms->token++; // back at the first MoE layer: next decode step
++        }
++        ms->last_il = il;
++        ms->ec.on_ids(il, (int32_t *) t->data, t->ne[0], t->ne[1], ms->token);
++        return true;
++    }
++    const char * inp = ms->ec.router_input();
++    if (!inp || (il = moe_stream_layer(t->name, inp)) < 0) {
++        return false;
++    }
++    if (ask) {
++        return true;
++    }
++    if (!ggml_is_contiguous(t)) {
++        return true;
++    }
++    // the router input of layer il comes before its slot ids: at or below the last layer seen, it is the next token's
++    const uint64_t token = il <= ms->last_il ? ms->token + 1 : ms->token;
++    ms->ec.on_router_input(il, (const float *) t->data, t->ne[1] * t->ne[2] * t->ne[3], token);
++    return true;
++}
++
++static int moe_stream_env(const char * name, int def) {
++    const char * v = getenv(name);
++    return v && *v ? atoi(v) : def;
++}
++#endif // LLAMA_MOE_STREAM
++
+ static common_speculative_output_limits server_output_limits(const common_params & params) {
+     if (!params.mmproj.path.empty()) {
+         const auto mcaps = mtmd_get_cap_from_file(params.mmproj.path.c_str());
+@@ -1441,6 +1511,32 @@ private:
+             params_base.load_progress_callback_user_data = &load_progress_text;
+         }
+ 
++#ifdef LLAMA_MOE_STREAM
++        expert_cache_params ecp;
++        const char * slots_env = getenv("MOE_CACHE_SLOTS");
++        ecp.slots      = slots_env && strcmp(slots_env, "auto") == 0 ? expert_cache_params::SLOTS_AUTO : moe_stream_env("MOE_CACHE_SLOTS", 0);
++        ecp.io_threads = moe_stream_env("MOE_IO_THREADS", ecp.io_threads);
++        ecp.max_tokens = moe_stream_env("MOE_CACHE_MAX_TOKENS", 0); // 0: slots / experts per token
++        ecp.stream_prefill = moe_stream_env("MOE_STREAM_PREFILL", 1) != 0;
++        ecp.predict_depth  = moe_stream_env("MOE_PREFETCH_DEPTH", ecp.predict_depth);
++        ecp.predict_width  = moe_stream_env("MOE_PREFETCH_WIDTH", ecp.predict_width);
++        ecp.lfu_half_life  = moe_stream_env("MOE_CACHE_LFU", ecp.lfu_half_life);
++        if (const char * v = getenv("MOE_STREAM_FULL"); v && *v) {
++            ecp.stream_full = (float) atof(v);
++        }
++        llama_expert_cache_clear();
++        g_moe_stream.reset();
++        if (ecp.slots != 0) {
++            g_moe_stream = std::make_unique<moe_stream>();
++            params_base.cb_eval           = moe_stream_cb_eval;
++            params_base.cb_eval_user_data = g_moe_stream.get();
++            // warm-up runs before the cache exists and pages experts in through the mmap 4 KiB at a time (~13 s cold)
++            if (moe_stream_env("MOE_WARMUP", 0) == 0) {
++                params_base.warmup = false;
++            }
++        }
++#endif
++
+         llama_init = common_init_from_params(params_base);
+ 
+         model_tgt = llama_init->model();
+@@ -1456,6 +1552,13 @@ private:
+             return false;
+         }
+ 
++#ifdef LLAMA_MOE_STREAM
++        if (g_moe_stream && !g_moe_stream->ec.init(model_tgt, params_base.model.path, ecp)) {
++            SRV_ERR("%s", "moe-stream: failed to init the expert cache\n");
++            return false;
++        }
++#endif
++
+         vocab = llama_model_get_vocab(model_tgt);
+ 
+         is_enc_dec = llama_model_has_encoder(model_tgt) && llama_model_has_decoder(model_tgt);
