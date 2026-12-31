@@ -1,0 +1,16 @@
+diff --git i/tools/moe-run/expert_cache.cpp w/tools/moe-run/expert_cache.cpp
+index 021c8c7..4d139e4 100644
+--- i/tools/moe-run/expert_cache.cpp
++++ w/tools/moe-run/expert_cache.cpp
+@@ -979,6 +979,11 @@ void expert_cache::on_router_input(int il, const float * x, int64_t n_tokens, ui
+         if (!sbuf || n_tokens <= p.max_tokens || n_tokens > MAX_PREDICT_BATCH) {
+             return;
+         }
++        // zivi: on a short prompt the drive is the limit, and a wrong guess delays the experts it does pick
++        static const int min_batch = getenv("MOE_PREDICT_MIN_BATCH") ? atoi(getenv("MOE_PREDICT_MIN_BATCH")) : 0;
++        if (n_tokens < min_batch) {
++            return;
++        }
+         uint64_t seq;
+         {
+             std::lock_guard<std::mutex> lk(mu);

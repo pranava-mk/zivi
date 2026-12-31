@@ -1,0 +1,226 @@
+[
+ {
+  "engine": "freedive",
+  "mem": "8G",
+  "load_s": 27.79303342901403,
+  "read_instructions_s": 22.027606364979874,
+  "decode_tok_s": 0.38155880793057956,
+  "median_first_action_s": 23.839776589971734,
+  "sum_total_s": 392.61633090797113,
+  "requests": [
+   {
+    "text": "open spotify",
+    "route": "model",
+    "first_action_s": 22.1690540589625,
+    "total_s": 22.169228098995518,
+    "did": [
+     "open spotify"
+    ],
+    "tok_s": []
+   },
+   {
+    "text": "set the volume to 40",
+    "route": "model",
+    "first_action_s": 29.38637835800182,
+    "total_s": 29.386412302963436,
+    "did": [
+     "volume 40"
+    ],
+    "tok_s": [
+     0.2777542843945561
+    ]
+   },
+   {
+    "text": "open the browser and turn the volume down",
+    "route": "model",
+    "first_action_s": 20.913341131003108,
+    "total_s": 29.385968983988278,
+    "did": [
+     "open browser",
+     "volume down"
+    ],
+    "tok_s": [
+     0.35718791384684667
+    ]
+   },
+   {
+    "text": "remind me in 25 minutes to check the oven and pause the music",
+    "route": "model",
+    "first_action_s": 40.55150812596548,
+    "total_s": 49.20506430004025,
+    "did": [
+     "remind 25 check the oven",
+     "media pause"
+    ],
+    "tok_s": [
+     0.3277369175913863
+    ]
+   },
+   {
+    "text": "go to youtube and search for lofi beats",
+    "route": "model",
+    "first_action_s": 21.196645414980594,
+    "total_s": 57.363425289979205,
+    "did": [
+     "open browser",
+     "web https://www.youtube.com/results?search_query=lofi+beats"
+    ],
+    "tok_s": [
+     0.4537193055009335
+    ]
+   },
+   {
+    "text": "what is the difference between TCP and UDP",
+    "route": "model",
+    "first_action_s": 89.79611418297281,
+    "total_s": 89.79617490200326,
+    "did": [
+     "say TCP is connection-oriented and reliable, ensuring data delivery and order, while UDP is connectionless and faster, but does not guarantee delivery or order."
+    ],
+    "tok_s": [
+     0.40592970201431244
+    ]
+   },
+   {
+    "text": "take a screenshot, then go to workspace 3 and open the terminal",
+    "route": "model",
+    "first_action_s": 25.510499120980967,
+    "total_s": 44.86960537399864,
+    "did": [
+     "screenshot",
+     "workspace 3",
+     "open terminal"
+    ],
+    "tok_s": [
+     0.31471461835764636
+    ]
+   },
+   {
+    "text": "find my resume",
+    "route": "model",
+    "first_action_s": 18.771443267003633,
+    "total_s": 70.44045165600255,
+    "did": [
+     "find resume",
+     "read ~/Documents/resume.pdf",
+     "say I have found your resume in the Documents folder."
+    ],
+    "tok_s": [
+     0.4383274389250984,
+     0.929799935793088
+    ]
+   }
+  ]
+ },
+ {
+  "engine": "zivi",
+  "mem": "8G",
+  "load_s": 2.910415115999058,
+  "read_instructions_s": 15.603022721013986,
+  "decode_tok_s": 5.1463908018214095,
+  "median_first_action_s": 3.373925148975104,
+  "sum_total_s": 38.98280595696997,
+  "requests": [
+   {
+    "text": "open spotify",
+    "route": "instant",
+    "first_action_s": 0.007620464952196926,
+    "total_s": 0.007637476024683565,
+    "did": [
+     "open spotify"
+    ],
+    "tok_s": []
+   },
+   {
+    "text": "set the volume to 40",
+    "route": "instant",
+    "first_action_s": 4.720600554719567e-05,
+    "total_s": 5.671899998560548e-05,
+    "did": [
+     "volume 40"
+    ],
+    "tok_s": []
+   },
+   {
+    "text": "open the browser and turn the volume down",
+    "route": "model",
+    "first_action_s": 2.955695398966782,
+    "total_s": 3.392662787984591,
+    "did": [
+     "open browser",
+     "volume down"
+    ],
+    "tok_s": [
+     6.05632625671798
+    ]
+   },
+   {
+    "text": "remind me in 25 minutes to check the oven and pause the music",
+    "route": "model",
+    "first_action_s": 5.121416996000335,
+    "total_s": 5.695828975993209,
+    "did": [
+     "remind 25 check the oven",
+     "media pause"
+    ],
+    "tok_s": [
+     4.003249182609303
+    ]
+   },
+   {
+    "text": "go to youtube and search for lofi beats",
+    "route": "model",
+    "first_action_s": 3.7921548989834264,
+    "total_s": 6.980256390990689,
+    "did": [
+     "open browser",
+     "web https://www.youtube.com/results?search_query=lofi+beats"
+    ],
+    "tok_s": [
+     5.423781454720989
+    ]
+   },
+   {
+    "text": "what is the difference between TCP and UDP",
+    "route": "model",
+    "first_action_s": 8.75690187397413,
+    "total_s": 8.756920808984432,
+    "did": [
+     "say TCP is connection-oriented and reliable, ensuring data delivery and order, while UDP is connectionless and faster, but does not guarantee delivery or order."
+    ],
+    "tok_s": [
+     5.1463908018214095
+    ]
+   },
+   {
+    "text": "take a screenshot, then go to workspace 3 and open the terminal",
+    "route": "model",
+    "first_action_s": 3.7981602830113843,
+    "total_s": 5.218048967013601,
+    "did": [
+     "screenshot",
+     "workspace 3",
+     "open terminal"
+    ],
+    "tok_s": [
+     4.5579751651126506
+    ]
+   },
+   {
+    "text": "find my resume",
+    "route": "model",
+    "first_action_s": 1.4828990760142915,
+    "total_s": 8.931393830978777,
+    "did": [
+     "find resume",
+     "read ~/Documents/resume.pdf",
+     "say I have found your resume in the Documents folder."
+    ],
+    "tok_s": [
+     5.824304044202584,
+     4.13655754177171
+    ]
+   }
+  ]
+ }
+]

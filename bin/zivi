@@ -1,0 +1,4 @@
+#!/bin/sh
+# System python: the overlay needs the distro's GTK bindings.
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+PYTHONPATH="$root" exec /usr/bin/python3 -m zivi "$@"
