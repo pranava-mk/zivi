@@ -22,13 +22,13 @@ class _UnixHTTP(http.client.HTTPConnection):
         self.sock.connect(self.path)
 
 
-def sandbox(run_dir, model, state):
+def sandbox(run_dir, model, state, extra=()):
     """No network at all, no view of the home directory, read-only system, no new privileges."""
     root = c.ENGINE
     return [f"--property={p}" for p in (
         "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX",
         "ProtectSystem=strict", "ProtectHome=tmpfs", "PrivateTmp=yes", "PrivateDevices=yes",
-        f"BindReadOnlyPaths={root} {model}", f"BindPaths={run_dir} {state}",
+        "BindReadOnlyPaths=" + " ".join(map(str, (root, model, *extra))), f"BindPaths={run_dir} {state}",
         "NoNewPrivileges=yes", "CapabilityBoundingSet=", "RestrictNamespaces=yes", "RestrictSUIDSGID=yes",
         "LockPersonality=yes", "MemoryDenyWriteExecute=yes", "ProtectKernelTunables=yes", "ProtectKernelModules=yes",
         "ProtectControlGroups=yes", "ProtectClock=yes", "ProtectProc=invisible", "SystemCallArchitectures=native",
@@ -37,7 +37,8 @@ def sandbox(run_dir, model, state):
 
 
 class Engine:
-    def __init__(self, name, model, mem, args=(), env=None, run_dir=None):
+    def __init__(self, name, model, mem, args=(), env=None, run_dir=None, extra=()):
+        self.extra = extra                   # more files the sandbox has to show it
         self.name, self.model, self.mem, self.args, self.env = name, model, mem, list(args), env or {}
         self.unit = f"zivi-engine-{name}"
         self.dir = (run_dir or c.RUN) / f"engine-{name}"
@@ -61,7 +62,7 @@ class Engine:
         cmd = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit}",
                f"--property=MemoryMax={self.mem() if callable(self.mem) else self.mem}", "--property=MemorySwapMax=0",
                "--property=TimeoutStopSec=5"]
-        cmd += sandbox(self.dir, self.model, c.STATE) if sandboxed else []
+        cmd += sandbox(self.dir, self.model, c.STATE, self.extra) if sandboxed else []
         cmd += [f"--setenv={k}={v}" for k, v in self.env.items()]
         return cmd + [str(c.SERVER), "-m", str(self.model), "--host", str(self.sock), "--offline", "--no-ui",
                       "--no-slots", "--cors-origins", "localhost", "-np", "1", "--cache-ram", "0", "--jinja",
@@ -74,7 +75,7 @@ class Engine:
         """Returns the seconds it took, 0 when it was already up."""
         if self.healthy():
             return 0.0
-        for path in (c.SERVER, self.model):
+        for path in (c.SERVER, self.model, *self.extra):
             if not path.exists():
                 raise RuntimeError(f"missing {path}. Run: zivi setup")
         t0 = time.monotonic()
@@ -148,3 +149,5 @@ BIG = Engine("big", c.MODEL, big_memory,
              ["-c", str(c.CTX), "-t", str(c.THREADS), "-tb", "8", "-lzm", "on"],
              {"MOE_CACHE_SLOTS": "auto", "MOE_IO_THREADS": str(c.IO_THREADS), "MOE_PREDICT_MIN_BATCH": "64"})
 SMALL = Engine("small", c.SMALL, "4G", ["-c", "2048", "-t", str(c.THREADS), "-tb", str(c.THREADS)])
+EYES = Engine("eyes", c.EYES, "4G", ["-c", "2048", "-t", str(c.THREADS), "-tb", "8", "--mmproj", str(c.VISION)],
+              extra=(c.VISION,))

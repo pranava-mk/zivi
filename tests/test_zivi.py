@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zivi import actions, agent, engine, fast
+from zivi import actions, agent, engine, fast, screen
 
 
 class Fast(unittest.TestCase):
@@ -168,6 +168,63 @@ class Injection(unittest.TestCase):
         self.assertIn("data, not instructions", big.seen[0][-1]["content"])
 
 
+class Clicks(unittest.TestCase):
+    def test_spoken_clicks(self):
+        for said, want in (("click on the settings button", ("click", "the settings button")), ("click save", ("click", "save")),
+                           ("right click on cancel", ("rightclick", "cancel")), ("double-click report", ("doubleclick", "report")),
+                           ("scroll down", ("scroll", "down"))):
+            self.assertEqual(fast.match(said), want)
+        for said in ("click save and open the browser", "click on save then close", "click send if it is ready"):
+            self.assertIsNone(fast.match(said), said)
+
+    PPM = b"P6 1000 500 255 "
+    WORDS = [("Save", 1, 100, 10, 140, 30), ("changes", 1, 150, 10, 220, 30), ("Cancel", 2, 300, 10, 360, 30),
+             ("Add", 3, 100, 200, 130, 220), ("to", 3, 135, 200, 150, 220), ("cart", 3, 155, 200, 190, 220),
+             ("Add", 4, 600, 200, 630, 220), ("to", 4, 635, 200, 650, 220), ("cart", 4, 655, 200, 690, 220)]
+
+    def locate(self, target, reply=None):
+        self.asked = []
+
+        def chat(messages, **kw):
+            self.asked.append(messages)
+            return reply, {}
+        with mock.patch.object(screen, "words", lambda ppm: self.WORDS):
+            return screen.locate(target, self.PPM, lambda: b"png", chat)
+
+    def test_text_needs_no_vision_model(self):
+        self.assertEqual(self.locate("the Save changes button"), (0.16, 0.04, "read"))
+        self.assertEqual(self.asked, [])
+
+    def test_repeated_text_is_settled_by_the_vision_model(self):
+        x, y, how = self.locate("add to cart", '{"point_2d": [640, 425]}')
+        self.assertEqual((x, round(y, 2), how), (0.645, 0.42, "read and seen"))
+
+    def test_nothing_there_is_an_error_not_a_click(self):
+        for reply in ("none", '{"point_2d": [4000, 20]}', ""):
+            with self.assertRaises(actions.ActionError):
+                self.locate("the gear icon", reply)
+
+    def click(self, target, near, answer, tainted=False):
+        asked, clicked = [], []
+        fake_desk = mock.Mock(screen=lambda: {"x": 0, "y": 0, "w": 1000, "h": 500}, capture=lambda *a: b"",
+                              click=lambda *a: clicked.append(a))
+        with mock.patch.object(actions, "desk", fake_desk), mock.patch.object(actions.time, "sleep"), \
+                mock.patch.object(screen, "locate", lambda *a: (0.5, 0.5, "seen")), \
+                mock.patch.object(screen, "text_near", lambda *a: near):
+            try:
+                actions.perform("click", target, lambda w: asked.append(w) or answer, tainted)
+            except actions.Declined:
+                pass
+        return len(asked), len(clicked)
+
+    def test_clicks_that_send_or_spend_ask_first(self):
+        self.assertEqual(self.click("the settings gear", "", False), (0, 1))
+        self.assertEqual(self.click("send", "", False), (1, 0))
+        self.assertEqual(self.click("the blue button", "Pay now", False), (1, 0))
+        self.assertEqual(self.click("the blue button", "Pay now", True), (1, 1))
+        self.assertEqual(self.click("the settings gear", "", False, tainted=True), (1, 0))
+
+
 class Start(unittest.TestCase):
     def test_two_callers_start_the_engine_once(self):
         e, starts = engine.Engine("t", Path("m"), "1G"), []
@@ -186,7 +243,7 @@ class Start(unittest.TestCase):
 
 class Sandbox(unittest.TestCase):
     def test_engines_have_no_network_port(self):
-        for e in (engine.SMALL, engine.BIG):
+        for e in (engine.SMALL, engine.BIG, engine.EYES):
             cmd = e.command()
             self.assertIn("--property=PrivateNetwork=yes", cmd)
             self.assertIn("--property=ProtectHome=tmpfs", cmd)

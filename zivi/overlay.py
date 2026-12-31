@@ -78,6 +78,8 @@ class Overlay:
         if not self.busy.locked():
             if unused > c.BIG_IDLE_S and engine.BIG.active():
                 engine.BIG.stop()
+            if unused > c.BIG_IDLE_S and engine.EYES.active():
+                engine.EYES.stop()
             if unused > c.IDLE_S and engine.SMALL.active():
                 engine.SMALL.stop()
         return True

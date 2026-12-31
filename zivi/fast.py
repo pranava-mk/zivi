@@ -16,6 +16,10 @@ RULES = [
     (r"(?P<a>pause|play|next|previous)(?: (?:the )?(?:music|song|track))?", "media"),
     (r"(?:take (?:a )?)?screenshot(?P<a>)", "screenshot"),
     (r"(?:search|google|search the web|look up)(?: for)? (?P<a>.{2,120})", "web"),
+    (r"(?:click|tap)(?: on)? (?P<a>(?:the )?[\w .+&\'-]{2,60})", "click"),
+    (r"double[ -]?click(?: on)? (?P<a>.{2,60})", "doubleclick"),
+    (r"right[ -]?click(?: on)? (?P<a>.{2,60})", "rightclick"),
+    (r"scroll (?P<a>up|down)(?: a bit| a little)?", "scroll"),
     (r"close (?:this|the|this window|the window|it)(?P<a>)", "close"),
 ]
 RULES = [(re.compile(p), v) for p, v in RULES]
@@ -33,7 +37,11 @@ def match(text):
     t = re.sub(r"(?<=workspace )(\w+)$", lambda m: NUM.get(m[1], m[1]), t)
     for rule, verb in RULES:
         m = rule.fullmatch(t)
-        if m and not (SECOND if verb == "web" else JOIN).search(t):
-            g = m.groupdict()
-            return verb, (g.get("a") or g.get("b") or "").strip()
+        if not m:
+            continue
+        g = m.groupdict()
+        arg = (g.get("a") or g.get("b") or "").strip()
+        # "click on save": the "on" belongs to the command, so only what follows it is checked
+        if not (SECOND if verb == "web" else JOIN).search(arg if "click" in verb else t):
+            return verb, arg
     return None

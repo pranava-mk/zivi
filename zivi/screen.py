@@ -1,0 +1,110 @@
+"""Find a thing on the screen by its name: read the text first (fast), ask the vision model only when that fails."""
+import base64
+import csv
+import io
+import re
+import subprocess
+from difflib import SequenceMatcher
+
+from . import engine
+from .desktop.base import ActionError
+
+NOISE = set("a an the this that button link tab icon field box menu item option entry folder song email chat called "
+            "named labelled labeled says saying which with from on to".split())
+NEGATIVE = bytes(range(255, -1, -1))
+
+
+def words(ppm):
+    """[(text, line, x0, y0, x1, y1)] in pixels."""
+    try:
+        out = subprocess.run(["tesseract", "-", "-", "--psm", "11", "tsv"], input=ppm, capture_output=True, timeout=20)
+    except FileNotFoundError:
+        raise ActionError("tesseract is not installed, zivi needs it to read the screen") from None
+    found = []
+    for r in csv.DictReader(io.StringIO(out.stdout.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
+        text = (r.get("text") or "").strip()
+        if text:
+            x, y = int(r["left"]), int(r["top"])
+            found.append((text, (r["block_num"], r["par_num"], r["line_num"]), x, y,
+                          x + int(r["width"]), y + int(r["height"])))
+    return found
+
+
+def negative(ppm):
+    """Light text on a dark button reads better the other way round."""
+    head = re.match(rb"P6\s+\d+\s+\d+\s+\d+\s", ppm)
+    return ppm[:head.end()] + ppm[head.end():].translate(NEGATIVE) if head else ppm
+
+
+def norm(text):
+    return re.sub(r"[^\w]+", "", text.lower())
+
+
+def label(target):
+    """The words that should be on the screen: 'the Save changes button' -> save, changes."""
+    ws = [w for w in map(norm, target.split()) if w]
+    while ws and ws[0] in NOISE:
+        ws = ws[1:]
+    while ws and ws[-1] in NOISE:
+        ws = ws[:-1]
+    return ws
+
+
+def same(a, b):
+    return a == b or min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
+def places(found, wanted):
+    """Centres of every run of words on one line that spells the label."""
+    hits = []
+    for i in range(len(found) - len(wanted) + 1):
+        run = found[i:i + len(wanted)]
+        if len({w[1] for w in run}) == 1 and all(same(norm(w[0]), t) for w, t in zip(run, wanted)):
+            hits.append(((run[0][2] + run[-1][4]) / 2, (min(w[3] for w in run) + max(w[5] for w in run)) / 2))
+    return hits
+
+
+def merge(a, b):
+    return a + [p for p in b if all(abs(p[0] - q[0]) > 12 or abs(p[1] - q[1]) > 12 for q in a)]
+
+
+def ask_eyes(target, png, chat=None):
+    """The vision model's answer as fractions of the screen."""
+    if chat is None:
+        engine.EYES.start()
+        chat = engine.EYES.chat
+    image = "data:image/png;base64," + base64.b64encode(png).decode()
+    reply, _ = chat([{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": image}},
+        {"type": "text", "text": f"Point to {target} in this screenshot. Reply only with JSON: "
+                                 '{"point_2d": [x, y]}, normalized to 0-1000. If it is not there, reply none.'}]}], max_tokens=40)
+    m = re.search(r"\[\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\]", reply)
+    if not m or not all(0 <= float(v) <= 1000 for v in m.groups()):
+        raise ActionError(f"I cannot see {target} on the screen")
+    return float(m[1]) / 1000, float(m[2]) / 1000
+
+
+def locate(target, ppm, small_png, chat=None):
+    """(x, y, how) as fractions of the screen. small_png() is only called when the vision model is needed."""
+    size = re.match(rb"P6\s+(\d+)\s+(\d+)", ppm)
+    width, height = int(size[1]), int(size[2])
+    wanted, hits = label(target), []
+    if wanted:
+        hits = places(words(ppm), wanted)
+        if len(hits) != 1:
+            hits = merge(hits, places(words(negative(ppm)), wanted))
+    if len(hits) == 1:
+        return hits[0][0] / width, hits[0][1] / height, "read"
+    x, y = ask_eyes(target, small_png(), chat)
+    if hits:        # the same words in several places: the model chooses, the text gives the exact spot
+        near = min(hits, key=lambda h: (h[0] - x * width) ** 2 + (h[1] - y * height) ** 2)
+        if abs(near[0] - x * width) < 0.08 * width and abs(near[1] - y * height) < 0.04 * height:
+            return near[0] / width, near[1] / height, "read and seen"
+    return x, y, "seen"
+
+
+def text_near(ppm, x, y):
+    """What is written at that spot, so that a click on Send is recognised however it was asked for."""
+    size = re.match(rb"P6\s+(\d+)\s+(\d+)", ppm)
+    px, py = x * int(size[1]), y * int(size[2])
+    return " ".join(w[0] for w in words(ppm) + words(negative(ppm)) if w[2] - 40 <= px <= w[4] + 40 and w[3] - 12 <= py <= w[5] + 12)

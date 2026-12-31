@@ -6,6 +6,7 @@ import urllib.parse
 from difflib import get_close_matches
 from pathlib import Path
 
+from . import screen
 from .desktop import desk
 from .desktop.base import ActionError
 
@@ -148,6 +149,39 @@ def key(arg):
     return f"pressed {arg}"
 
 
+# a click on one of these can send, spend or lose something
+RISKY = re.compile(r"\b(send|submit|post|publish|reply|buy|pay|purchase|order|checkout|book|transfer|donate|subscribe|"
+                   r"delete|remove|erase|discard|trash|bin|uninstall|reset|format|confirm|accept|agree|allow|authori[sz]e|"
+                   r"sign ?out|log ?out|shut ?down|restart|install)\b", re.I)
+
+
+def clicker(button="left", times=1):
+    def go(arg, confirm=None):
+        if not arg:
+            raise ActionError("click what?")
+        scr = desk.screen()
+        ppm = desk.capture(scr)
+        x, y, _how = screen.locate(arg, ppm, lambda: desk.capture(scr, 960))
+        near = screen.text_near(ppm, x, y)
+        if confirm and (RISKY.search(arg) or RISKY.search(near)):
+            if not confirm(f"click {arg}" + (f" (it says: {near[:60]})" if near else "")):
+                raise Declined("stopped")
+        desk.click(scr["x"] + x * scr["w"], scr["y"] + y * scr["h"], button, times)
+        time.sleep(0.4)                         # let the app react before the next command looks again
+        return f"clicked {arg}"
+    return go
+
+
+CLICKS = {"click": clicker(), "doubleclick": clicker(times=2), "rightclick": clicker("right")}
+
+
+def scroll(arg):
+    if arg not in ("up", "down"):
+        raise ActionError("scroll takes up or down")
+    desk.scroll(5 if arg == "down" else -5)
+    return f"scrolled {arg}"
+
+
 def find(arg):
     """Files by name, skipping hidden folders. Every word has to be in the name."""
     words, hits, until = arg.lower().split(), [], time.monotonic() + 5
@@ -182,7 +216,8 @@ def listing(arg):
 
 ACTIONS = {"open": open_, "web": web, "focus": focus, "workspace": workspace, "move": move, "close": close,
            "volume": volume, "brightness": brightness, "media": media, "screenshot": screenshot,
-           "remind": remind, "type": type_, "key": key, "find": find, "read": read, "windows": listing}
+           "remind": remind, "type": type_, "key": key, "find": find, "read": read, "windows": listing,
+           "scroll": scroll, **CLICKS}
 LOOKUPS = {"find", "read", "windows"}    # the model needs to see the result
 
 
@@ -197,4 +232,6 @@ def perform(verb, arg, confirm, tainted=False):
     """tainted: text the user did not write (a file, a window title) is in the conversation, so ask first."""
     if (verb in NEEDS_OK or tainted and verb not in LOOKUPS) and not confirm(f"{verb} {arg}".strip()):
         raise Declined("stopped")
+    if verb in CLICKS:
+        return ACTIONS[verb](arg, None if tainted else confirm)      # tainted: just asked
     return ACTIONS[verb](arg)

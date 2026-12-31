@@ -8,7 +8,7 @@ import time
 from . import config as c, engine
 from .desktop import desk
 
-USAGE = """zivi setup        build the engine, download the model (22 GB) and prepare it
+USAGE = """zivi setup        build the engine, download the model (24 GB) and prepare it
 zivi up | down    start or stop the background service and the engine
 zivi talk         press once to speak, again to send (bind this to a key)
 zivi ask TEXT     type a request instead
@@ -60,7 +60,7 @@ def setup():
         subprocess.run([root / "engine/build.sh"], check=True)
     c.MODELS.mkdir(parents=True, exist_ok=True)
     subprocess.run(["chattr", "+C", c.MODELS], stderr=subprocess.DEVNULL)   # btrfs: faster direct reads
-    for url, sha in (c.SMALL_MODEL, c.BIG_MODEL):
+    for url, sha in (c.SMALL_MODEL, c.EYES_MODEL, c.EYES_VISION, c.BIG_MODEL):
         fetch(url, sha)
     print("ready")
     for what, tools in desk.missing().items():
@@ -80,6 +80,7 @@ def main(argv):
         subprocess.run(["systemctl", "--user", "stop", "zivi"], stderr=subprocess.DEVNULL)
         engine.SMALL.stop()
         engine.BIG.stop()
+        engine.EYES.stop()
     elif cmd in ("talk", "ask") and (cmd == "talk" or rest):
         send("talk" if cmd == "talk" else f"ask {rest}")
     elif cmd == "run" and rest:
@@ -87,7 +88,7 @@ def main(argv):
         r = Agent(confirm=confirm).handle(rest)
         print(f"[{r['route']}, first action {r['first_action_s'] or 0:.2f}s]")
     elif cmd == "status":
-        for e in (engine.SMALL, engine.BIG):
+        for e in (engine.SMALL, engine.BIG, engine.EYES):
             print(f"{e.name}:", "ready" if e.healthy() else "off")
     else:
         print(USAGE)

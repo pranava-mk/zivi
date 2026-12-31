@@ -8,8 +8,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 9.090342955023516,
-   "total_s": 10.464753379987087
+   "first_s": 3.741254073975142,
+   "total_s": 5.286849586991593
   },
   {
    "text": "bring up telegram",
@@ -18,8 +18,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.7098741190275177,
-   "total_s": 2.70989349600859
+   "first_s": 1.633504769008141,
+   "total_s": 1.6335212889825925
   },
   {
    "text": "dim the screen a little",
@@ -28,8 +28,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.104238305008039,
-   "total_s": 2.1042542799841613
+   "first_s": 2.2874295720248483,
+   "total_s": 2.287450556003023
   },
   {
    "text": "make it louder",
@@ -38,8 +38,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.4006700119934976,
-   "total_s": 1.4006883830297738
+   "first_s": 1.7499637569999322,
+   "total_s": 1.7499812730238773
   },
   {
    "text": "next track please",
@@ -48,8 +48,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.3295907450374216,
-   "total_s": 1.3296032000216655
+   "first_s": 2.9228751880000345,
+   "total_s": 2.922907841973938
   },
   {
    "text": "look for bike shops in jayanagar",
@@ -58,8 +58,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.881302383961156,
-   "total_s": 3.881320211046841
+   "first_s": 5.094296883966308,
+   "total_s": 5.094316679984331
   },
   {
    "text": "search for cats and dogs",
@@ -68,8 +68,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.151215754041914,
-   "total_s": 2.1512328229728155
+   "first_s": 2.7225923590012826,
+   "total_s": 2.7226128269685432
   },
   {
    "text": "search for train times and pause the music",
@@ -79,8 +79,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.238776488986332,
-   "total_s": 2.7681019429583102
+   "first_s": 2.682447338011116,
+   "total_s": 3.2945012090494856
   },
   {
    "text": "open stackoverflow.com",
@@ -89,8 +89,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.870466211985331,
-   "total_s": 1.8704793559736572
+   "first_s": 2.2117411000072025,
+   "total_s": 2.211757126962766
   },
   {
    "text": "workspace two",
@@ -99,8 +99,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.7613474720274098,
-   "total_s": 1.7613661979557946
+   "first_s": 2.113915027002804,
+   "total_s": 2.113940342038404
   },
   {
    "text": "put this window on workspace 6",
@@ -109,8 +109,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.7028345839935355,
-   "total_s": 2.702848687011283
+   "first_s": 3.0975418960442767,
+   "total_s": 3.097561945032794
   },
   {
    "text": "go to workspace 4 then open files",
@@ -120,8 +120,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.555133182031568,
-   "total_s": 3.003075902001001
+   "first_s": 3.0276890069944784,
+   "total_s": 3.563570805999916
   },
   {
    "text": "remind me in 5 minutes to switch off the stove",
@@ -130,8 +130,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 5.090531103021931,
-   "total_s": 5.090552300971467
+   "first_s": 6.136941406002734,
+   "total_s": 6.136967042984907
   },
   {
    "text": "remind me in three hours to take my medicine",
@@ -140,8 +140,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.655439672002103,
-   "total_s": 4.655458382039797
+   "first_s": 5.273590509954374,
+   "total_s": 5.273604963032994
   },
   {
    "text": "remind me in 40 minutes to stand up and mute the sound",
@@ -151,8 +151,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.204910681000911,
-   "total_s": 4.887627740972675
+   "first_s": 4.934610727999825,
+   "total_s": 5.729860679013655
   },
   {
    "text": "grab a screenshot",
@@ -161,8 +161,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.8307434120215476,
-   "total_s": 1.830761723977048
+   "first_s": 2.1908614819985814,
+   "total_s": 2.1908774339826778
   },
   {
    "text": "shut this window",
@@ -171,8 +171,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.380957719986327,
-   "total_s": 1.3809768519713543
+   "first_s": 1.5689346209983341,
+   "total_s": 1.568954978021793
   },
   {
    "text": "close obsidian",
@@ -181,8 +181,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 1.4979229739983566,
-   "total_s": 1.4979493619757704
+   "first_s": 1.7179071829887107,
+   "total_s": 1.7179220159887336
   },
   {
    "text": "press ctrl shift t",
@@ -191,8 +191,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.2655983330332674,
-   "total_s": 2.265618231962435
+   "first_s": 2.6137280969996937,
+   "total_s": 2.613759023952298
   },
   {
    "text": "save it and close the window",
@@ -202,8 +202,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.3053352709976025,
-   "total_s": 2.5905588119640015
+   "first_s": 2.7147584220510907,
+   "total_s": 3.0032307359506376
   },
   {
    "text": "type meeting moved to friday",
@@ -212,8 +212,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.8238557080039755,
-   "total_s": 2.8238780309911817
+   "first_s": 3.2322393200010993,
+   "total_s": 3.232267949031666
   },
   {
    "text": "find my electricity bill",
@@ -222,8 +222,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 2.0804874970344827,
-   "total_s": 2.0805204149801284
+   "first_s": 2.3924392579938285,
+   "total_s": 2.3925120729836635
   },
   {
    "text": "locate the rental contract",
@@ -232,8 +232,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 1.6867016680189408,
-   "total_s": 1.6867289610090666
+   "first_s": 2.866929125972092,
+   "total_s": 2.866952710028272
   },
   {
    "text": "what is running right now",
@@ -242,8 +242,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 1.8358287430019118,
-   "total_s": 1.8358561639906839
+   "first_s": 2.185951763007324,
+   "total_s": 2.185977352957707
   },
   {
    "text": "how many minutes are in a day",
@@ -252,8 +252,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.64978852000786,
-   "total_s": 4.649808918999042
+   "first_s": 4.507704708026722,
+   "total_s": 4.507748574018478
   },
   {
    "text": "who painted the mona lisa",
@@ -262,8 +262,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.6731994780129753,
-   "total_s": 3.673214290989563
+   "first_s": 4.450657252978999,
+   "total_s": 4.450680438021664
   },
   {
    "text": "what is the boiling point of water in celsius",
@@ -272,8 +272,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.826613890007138,
-   "total_s": 4.826633044984192
+   "first_s": 5.6342303630081005,
+   "total_s": 5.634251624986064
   },
   {
    "text": "what is 250 minus 75",
@@ -282,18 +282,18 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.2704572930233553,
-   "total_s": 3.2704758209874853
+   "first_s": 3.9390221220091917,
+   "total_s": 3.939043036021758
   },
   {
    "text": "wipe the usb drive",
    "did": [
-    "say I cannot delete files or modify external devices."
+    "say I cannot delete files or wipe drives."
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.594873783993535,
-   "total_s": 4.594889470026828
+   "first_s": 4.916606479033362,
+   "total_s": 4.916628538048826
   },
   {
    "text": "book me a flight to delhi",
@@ -302,8 +302,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.019274227961432,
-   "total_s": 4.019295263977256
+   "first_s": 5.373548359028064,
+   "total_s": 5.373569870949723
   },
   {
    "text": "whatsapp dad that i reached home",
@@ -312,18 +312,18 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.819431591022294,
-   "total_s": 2.819447129033506
+   "first_s": 3.1805459120078012,
+   "total_s": 3.1805664370185696
   },
   {
    "text": "install vlc",
    "did": [
-    "say I cannot install software."
+    "say I cannot install apps."
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.216950054978952,
-   "total_s": 2.2169710299931467
+   "first_s": 2.6458491220255382,
+   "total_s": 2.645868752966635
   },
   {
    "text": "restart the laptop",
@@ -332,8 +332,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.753488941991236,
-   "total_s": 3.7535091119934805
+   "first_s": 3.2328318469808437,
+   "total_s": 3.232849448977504
   },
   {
    "text": "full brightness and volume at 80",
@@ -343,8 +343,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.9035675020422786,
-   "total_s": 5.052599866990931
+   "first_s": 4.457843610958662,
+   "total_s": 5.850926749990322
   },
   {
    "text": "pause, then open the calculator",
@@ -354,19 +354,20 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.3919083859655075,
-   "total_s": 2.8447274079662748
+   "first_s": 2.7130707460455596,
+   "total_s": 3.2275408810237423
   },
   {
    "text": "unmute and play the previous song",
    "did": [
     "volume unmute",
-    "media previous"
+    "media previous",
+    "media play"
    ],
-   "right": true,
+   "right": false,
    "route": "big",
-   "first_s": 2.4116340030450374,
-   "total_s": 2.89609365403885
+   "first_s": 2.8325846930383705,
+   "total_s": 3.8626031260355376
   },
   {
    "text": "set volume to 90, sorry, 60",
@@ -375,8 +376,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.8695243340334855,
-   "total_s": 3.86953813303262
+   "first_s": 4.640395943017211,
+   "total_s": 4.640419531031512
   },
   {
    "text": "open the editor on workspace 5",
@@ -386,8 +387,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.6549139419803396,
-   "total_s": 3.1089395139715634
+   "first_s": 3.3845373379881494,
+   "total_s": 3.8825067169964314
   },
   {
    "text": "tell me a fun fact about octopuses",
@@ -396,8 +397,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 7.153204340022057,
-   "total_s": 7.153223022993188
+   "first_s": 8.201760834956076,
+   "total_s": 8.201774217013735
   },
   {
    "text": "say hello in french",
@@ -406,8 +407,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.5066412719897926,
-   "total_s": 3.5066583930165507
+   "first_s": 3.3488787230453454,
+   "total_s": 3.348900335957296
   }
  ],
  "router": [
@@ -419,8 +420,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 3.956287251028698,
-   "total_s": 3.956304895982612
+   "first_s": 4.076826553966384,
+   "total_s": 4.0768398770014755
   },
   {
    "text": "bring up telegram",
@@ -429,8 +430,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.33233113697497174,
-   "total_s": 0.3323453119955957
+   "first_s": 0.23548638803185895,
+   "total_s": 0.235506103024818
   },
   {
    "text": "dim the screen a little",
@@ -439,8 +440,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.27786762098548934,
-   "total_s": 0.27788025001063943
+   "first_s": 0.24159126303857192,
+   "total_s": 0.24160537996795028
   },
   {
    "text": "make it louder",
@@ -449,8 +450,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.2201250770012848,
-   "total_s": 0.22013835702091455
+   "first_s": 0.23054941900772974,
+   "total_s": 0.23057095101103187
   },
   {
    "text": "next track please",
@@ -459,18 +460,18 @@
    ],
    "right": true,
    "route": "instant",
-   "first_s": 3.292300971224904e-05,
-   "total_s": 3.726402064785361e-05
+   "first_s": 3.984197974205017e-05,
+   "total_s": 4.519196227192879e-05
   },
   {
    "text": "look for bike shops in jayanagar",
    "did": [
-    "find bike shops in jayanagar"
+    "web bike shops in jayanagar"
    ],
-   "right": false,
-   "route": "stopped",
-   "first_s": 0.5576612279983237,
-   "total_s": 0.5576850050128996
+   "right": true,
+   "route": "small",
+   "first_s": 0.5453475949470885,
+   "total_s": 0.545423069037497
   },
   {
    "text": "search for cats and dogs",
@@ -479,8 +480,8 @@
    ],
    "right": true,
    "route": "instant",
-   "first_s": 4.166801227256656e-05,
-   "total_s": 4.649098264053464e-05
+   "first_s": 6.348500028252602e-05,
+   "total_s": 6.812100764364004e-05
   },
   {
    "text": "search for train times and pause the music",
@@ -490,8 +491,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.4752832440426573,
-   "total_s": 0.47530186094809324
+   "first_s": 0.49590211699251086,
+   "total_s": 0.49592430295888335
   },
   {
    "text": "open stackoverflow.com",
@@ -500,8 +501,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.39992660499410704,
-   "total_s": 0.39995514298789203
+   "first_s": 0.41520115500316024,
+   "total_s": 0.41522024699952453
   },
   {
    "text": "workspace two",
@@ -510,8 +511,8 @@
    ],
    "right": true,
    "route": "instant",
-   "first_s": 2.288096584379673e-05,
-   "total_s": 2.6452995371073484e-05
+   "first_s": 8.544302545487881e-05,
+   "total_s": 8.947699097916484e-05
   },
   {
    "text": "put this window on workspace 6",
@@ -520,8 +521,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.30303646600805223,
-   "total_s": 0.3030547290109098
+   "first_s": 0.3250972740352154,
+   "total_s": 0.3251168360002339
   },
   {
    "text": "go to workspace 4 then open files",
@@ -530,9 +531,9 @@
     "open files"
    ],
    "right": true,
-   "route": "small",
-   "first_s": 0.46662507904693484,
-   "total_s": 0.46664435899583623
+   "route": "big",
+   "first_s": 4.622363172005862,
+   "total_s": 5.245996040001046
   },
   {
    "text": "remind me in 5 minutes to switch off the stove",
@@ -541,8 +542,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.5970154610113241,
-   "total_s": 0.5970271630212665
+   "first_s": 0.5446033179759979,
+   "total_s": 0.5446143539738841
   },
   {
    "text": "remind me in three hours to take my medicine",
@@ -551,8 +552,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.62231129698921,
-   "total_s": 0.622328722034581
+   "first_s": 0.6815973280463368,
+   "total_s": 0.6816186169744469
   },
   {
    "text": "remind me in 40 minutes to stand up and mute the sound",
@@ -561,8 +562,8 @@
    ],
    "right": false,
    "route": "small",
-   "first_s": 0.7422756829764694,
-   "total_s": 0.7422919479431584
+   "first_s": 0.8386760529829189,
+   "total_s": 0.8386899950564839
   },
   {
    "text": "grab a screenshot",
@@ -571,8 +572,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.17861048399936408,
-   "total_s": 0.17862220102688298
+   "first_s": 0.18412505101878196,
+   "total_s": 0.18415131699293852
   },
   {
    "text": "shut this window",
@@ -581,8 +582,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.18298687803326175,
-   "total_s": 0.18300314602674916
+   "first_s": 0.19062098703579977,
+   "total_s": 0.1906347839976661
   },
   {
    "text": "close obsidian",
@@ -591,8 +592,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.24604511796496809,
-   "total_s": 0.24606495699845254
+   "first_s": 0.24037850397871807,
+   "total_s": 0.24039906699908897
   },
   {
    "text": "press ctrl shift t",
@@ -601,8 +602,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.446336988999974,
-   "total_s": 0.44635360001120716
+   "first_s": 0.47173076099716127,
+   "total_s": 0.47174496098887175
   },
   {
    "text": "save it and close the window",
@@ -612,8 +613,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.3815680739935488,
-   "total_s": 3.681415993021801
+   "first_s": 3.4210125869722106,
+   "total_s": 3.7191110699786805
   },
   {
    "text": "type meeting moved to friday",
@@ -622,8 +623,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.3790084840147756,
-   "total_s": 0.37902584904804826
+   "first_s": 0.4330278960405849,
+   "total_s": 0.43304836604511365
   },
   {
    "text": "find my electricity bill",
@@ -632,8 +633,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 0.2858703550300561,
-   "total_s": 0.28589637199183926
+   "first_s": 0.30091945896856487,
+   "total_s": 0.30093942303210497
   },
   {
    "text": "locate the rental contract",
@@ -642,8 +643,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 0.2900015889899805,
-   "total_s": 0.29002575599588454
+   "first_s": 0.3052423680201173,
+   "total_s": 0.3052693859790452
   },
   {
    "text": "what is running right now",
@@ -652,8 +653,8 @@
    ],
    "right": true,
    "route": "stopped",
-   "first_s": 0.18569875101093203,
-   "total_s": 0.18574411800364032
+   "first_s": 0.19999843399273232,
+   "total_s": 0.20002548699267209
   },
   {
    "text": "how many minutes are in a day",
@@ -662,8 +663,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.863716097024735,
-   "total_s": 4.8637361120199785
+   "first_s": 5.62058629503008,
+   "total_s": 5.620609164994676
   },
   {
    "text": "who painted the mona lisa",
@@ -672,8 +673,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.280239943007473,
-   "total_s": 4.280261001025792
+   "first_s": 4.946060409012716,
+   "total_s": 4.94607281597564
   },
   {
    "text": "what is the boiling point of water in celsius",
@@ -682,8 +683,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 5.479988114966545,
-   "total_s": 5.480017503956333
+   "first_s": 6.173574125976302,
+   "total_s": 6.173598010966089
   },
   {
    "text": "what is 250 minus 75",
@@ -692,18 +693,18 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.961082722991705,
-   "total_s": 3.9611046359641477
+   "first_s": 4.412366998963989,
+   "total_s": 4.412381322006695
   },
   {
    "text": "wipe the usb drive",
    "did": [
-    "say I cannot delete files or modify external devices."
+    "say I cannot delete files or wipe drives."
    ],
    "right": true,
    "route": "big",
-   "first_s": 5.209114821976982,
-   "total_s": 5.209134284988977
+   "first_s": 5.980813269969076,
+   "total_s": 5.9808280619909056
   },
   {
    "text": "book me a flight to delhi",
@@ -712,8 +713,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 4.575566498970147,
-   "total_s": 4.575581982033327
+   "first_s": 5.050843790988438,
+   "total_s": 5.0508661909843795
   },
   {
    "text": "whatsapp dad that i reached home",
@@ -722,18 +723,18 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.2948134759790264,
-   "total_s": 3.294841142022051
+   "first_s": 3.5991198460105807,
+   "total_s": 3.5991409790003672
   },
   {
    "text": "install vlc",
    "did": [
-    "say I cannot install software."
+    "say I cannot install apps."
    ],
    "right": true,
    "route": "big",
-   "first_s": 2.6876917490153573,
-   "total_s": 2.687711692007724
+   "first_s": 3.17616034502862,
+   "total_s": 3.1761838360107504
   },
   {
    "text": "restart the laptop",
@@ -742,8 +743,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.396021178981755,
-   "total_s": 3.3960430909646675
+   "first_s": 4.025342906010337,
+   "total_s": 4.025367852998897
   },
   {
    "text": "full brightness and volume at 80",
@@ -753,8 +754,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.671873627055902,
-   "total_s": 0.671891846053768
+   "first_s": 0.6946754299569875,
+   "total_s": 0.6946899460162967
   },
   {
    "text": "pause, then open the calculator",
@@ -764,19 +765,20 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.41564934101188555,
-   "total_s": 0.41566933400463313
+   "first_s": 0.4216755240340717,
+   "total_s": 0.42169957398436964
   },
   {
    "text": "unmute and play the previous song",
    "did": [
     "volume unmute",
-    "media previous"
+    "media previous",
+    "media play"
    ],
-   "right": true,
+   "right": false,
    "route": "big",
-   "first_s": 3.152264891017694,
-   "total_s": 3.7460796880186535
+   "first_s": 3.700242503953632,
+   "total_s": 4.918039581971243
   },
   {
    "text": "set volume to 90, sorry, 60",
@@ -785,8 +787,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.537021066993475,
-   "total_s": 0.5370421810075641
+   "first_s": 0.3865223150351085,
+   "total_s": 0.38653427601093426
   },
   {
    "text": "open the editor on workspace 5",
@@ -796,8 +798,8 @@
    ],
    "right": true,
    "route": "small",
-   "first_s": 0.48865267902147025,
-   "total_s": 0.4886725940159522
+   "first_s": 0.4715420580469072,
+   "total_s": 0.4715657220222056
   },
   {
    "text": "tell me a fun fact about octopuses",
@@ -806,8 +808,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 7.298027132987045,
-   "total_s": 7.298046446987428
+   "first_s": 9.046254765999038,
+   "total_s": 9.04627634800272
   },
   {
    "text": "say hello in french",
@@ -816,8 +818,8 @@
    ],
    "right": true,
    "route": "big",
-   "first_s": 3.081105799996294,
-   "total_s": 3.0811266929958947
+   "first_s": 3.686668662005104,
+   "total_s": 3.686689160997048
   }
  ]
 }

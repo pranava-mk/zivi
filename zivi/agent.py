@@ -20,6 +20,10 @@ screenshot
 remind <minutes> <message>
 type <text>: type into the current window
 key <keys>: press keys, such as ctrl+s or enter
+click <thing>: click something on the screen, named by its text or its look
+doubleclick <thing>
+rightclick <thing>
+scroll <up or down>
 find <words>: find files by name
 read <path>: read a text file
 windows: list the open windows
@@ -55,6 +59,10 @@ EXAMPLES = [
     ("save this file", "key ctrl+s"),
     ("redo", "key ctrl+shift+z"),
     ("remind me in 10 minutes to leave", "remind 10 leave"),
+    ("click settings and turn on dark mode", "click Settings\nclick the Dark mode switch"),
+    ("type good morning in the message box", "click the message box\ntype good morning"),
+    ("press the gear icon at the top", "click the gear icon at the top"),
+    ("scroll down and hit subscribe", "scroll down\nclick Subscribe"),
 ]
 
 
@@ -68,8 +76,8 @@ def prompt():
 
 GRAMMAR = r'''root ::= line ("\n" line){0,7}
 line ::= "screenshot" | "windows" | "close" | "workspace " ws | "move " ws | "volume " volume | "brightness " bright |
-  "media " media | "remind " [1-9] [0-9]{0,3} " " text | "key " key | words " " text
-words ::= "open" | "web" | "focus" | "close" | "type" | "find" | "read" | "say"
+  "media " media | "scroll " ("up" | "down") | "remind " [1-9] [0-9]{0,3} " " text | "key " key | words " " text
+words ::= "open" | "web" | "focus" | "close" | "type" | "find" | "read" | "say" | "click" | "doubleclick" | "rightclick"
 ws ::= [1-9] | "10"
 pct ::= [1-9] [0-9]? | "100"
 volume ::= "up" | "down" | "mute" | "unmute" | "0" | pct

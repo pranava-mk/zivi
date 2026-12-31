@@ -7,11 +7,13 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 from configparser import ConfigParser, Error as ConfigError
 from pathlib import Path
 
 from .base import ActionError, run, spawn
+from .pointer import Pointer
 
 HOME = Path.home()
 SINK = "@DEFAULT_AUDIO_SINK@"
@@ -250,6 +252,64 @@ def remind(minutes, message):
             "notify-send", "-u", "critical", "--", "Reminder", message)
 
 
+# screen and mouse
+
+def screen():
+    """The monitor in use: its name, its rectangle and the rectangle around all monitors, in layout units."""
+    s = session()
+    if s == "hyprland":
+        rects = []
+        for m in json.loads(run("hyprctl", "monitors", "-j") or "[]"):
+            w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+            rects.append((m["name"], m["x"], m["y"], *((h, w) if m["transform"] % 2 else (w, h)), m["focused"]))
+    elif s == "sway":
+        rects = [(o["name"], *(o["rect"][k] for k in ("x", "y", "width", "height")), o.get("focused"))
+                 for o in json.loads(run("swaymsg", "-r", "-t", "get_outputs")) if o.get("active")]
+    else:
+        raise ActionError("clicking works on Hyprland and Sway for now")
+    if not rects:
+        raise ActionError("no monitor found")
+    left, top = min(r[1] for r in rects), min(r[2] for r in rects)
+    right, bottom = max(r[1] + r[3] for r in rects), max(r[2] + r[4] for r in rects)
+    name, x, y, w, h, _ = next((r for r in rects if r[5]), rects[0])
+    return {"name": name, "x": x, "y": y, "w": w, "h": h, "all": (left, top, right - left, bottom - top)}
+
+
+def capture(scr, width=None):
+    """The monitor as a PPM, or as a PNG that is width pixels wide. It stays in memory, nothing is written to disk."""
+    cmd = ["grim", "-o", scr["name"], *(("-s", f"{width / scr['w']:.4f}") if width else ("-t", "ppm")), "-"]
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=8)
+    except FileNotFoundError:
+        raise ActionError("grim is not installed, zivi needs it to see the screen") from None
+    if p.returncode:
+        raise ActionError(p.stderr.decode("utf-8", "replace").strip()[:200] or "could not capture the screen")
+    return p.stdout
+
+
+def _at(p, x, y):
+    left, top, width, height = screen()["all"]
+    p.move(x - left, y - top, width, height)
+    if session() == "hyprland":                  # never click when the pointer is not where it should be
+        time.sleep(0.03)
+        pos = [int(v) for v in re.findall(r"-?\d+", run("hyprctl", "cursorpos"))]
+        if len(pos) != 2 or abs(pos[0] - x) > 4 or abs(pos[1] - y) > 4:
+            raise ActionError("the mouse did not go where it should, so I did not click")
+
+
+def click(x, y, button="left", times=1):
+    with Pointer() as p:
+        _at(p, x, y)
+        p.click(button, times)
+
+
+def scroll(notches):
+    s = screen()
+    with Pointer() as p:
+        _at(p, s["x"] + s["w"] / 2, s["y"] + s["h"] / 2)
+        p.scroll(notches)
+
+
 # keyboard
 
 def type_text(text):
@@ -284,7 +344,7 @@ def missing():
             ("opening websites", ("xdg-open",)), ("brightness", ("brightnessctl", "omarchy")),
             ("recording your voice", ("pw-record", "arecord"))]
     if s in ("hyprland", "sway"):
-        need.append(("typing", ("wtype",)))
+        need += [("typing", ("wtype",)), ("seeing the screen", ("grim",)), ("reading the screen", ("tesseract",))]
     if s == "x11":
         need += [("typing", ("xdotool",)), ("windows", ("wmctrl",))]
     for what, tools in need:
