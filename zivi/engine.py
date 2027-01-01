@@ -8,7 +8,7 @@ import subprocess
 import threading
 import time
 
-from . import config as c
+from . import config as c, log
 
 
 class _UnixHTTP(http.client.HTTPConnection):
@@ -87,6 +87,7 @@ class Engine:
             subprocess.run(self.command(), check=True)
         while time.monotonic() - t0 < wait:
             if self.healthy():
+                log.write("engine", name=self.name, ready_s=time.monotonic() - t0, free_gb=free_gb())
                 return time.monotonic() - t0
             if not self.active():
                 break
@@ -94,6 +95,7 @@ class Engine:
         raise RuntimeError(f"the {self.name} engine did not start. See: journalctl --user -u {self.unit}")
 
     def stop(self):
+        log.write("engine", name=self.name, stopped=True)
         subprocess.run(["systemctl", "--user", "stop", self.unit], stderr=subprocess.DEVNULL)
 
     def slot(self, action, tag):

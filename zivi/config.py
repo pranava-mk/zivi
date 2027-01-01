@@ -1,5 +1,6 @@
 """Paths and defaults. Every value can be overridden with a ZIVI_* environment variable."""
 import os
+import subprocess
 from pathlib import Path
 
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "zivi"
@@ -8,6 +9,8 @@ STATE = DATA / "state"
 ENGINE = Path(os.environ.get("ZIVI_ENGINE", DATA / "engine"))
 SERVER = ENGINE / "llama.cpp/build/bin/llama-server"
 MODELS = DATA / "models"
+LOGS = DATA / "logs"
+LOG_DAYS = int(os.environ.get("ZIVI_LOG_DAYS", "14"))     # 0 keeps no log
 # (url, sha256): setup refuses a file that does not match
 BIG_MODEL = ("https://huggingface.co/unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/"
              "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
@@ -56,3 +59,9 @@ NAME_MODEL = (_SHERPA + "kws-models/sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-2
               "68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6")
 NAME = DATA / "name"
 VAD, VOICES = (MODELS / m[0].rsplit("/", 1)[1] for m in (VAD_MODEL, VOICE_MODEL))
+
+
+def version():
+    """The commit that is running, for the log."""
+    git = subprocess.run(["git", "-C", Path(__file__).parent, "log", "-1", "--format=%h %cs"], capture_output=True, text=True)
+    return git.stdout.strip() or "unknown"

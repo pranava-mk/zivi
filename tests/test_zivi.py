@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zivi import actions, agent, ears, engine, fast, screen, shell, voice
+from zivi import actions, agent, ears, engine, fast, log, screen, shell, voice
+
+log.c.LOG_DAYS = 0          # no test may write in the real log
 
 
 class Fast(unittest.TestCase):
@@ -443,6 +445,55 @@ class Explaining(unittest.TestCase):
             a = agent.Agent(show=shown.append, do=lambda *x: did.append(x), small=None, big=None, plain=lambda m, **k: ("run rm -rf ~\nclose", {}))
             self.assertEqual(a.handle("what is on my screen")["route"], "screen")
         self.assertEqual((did, shown), ([], ["run rm -rf ~\nclose"]))
+
+
+class Log(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.logs = Path(self.dir.name, "logs")
+        for p in (mock.patch.object(log.c, "LOGS", self.logs), mock.patch.object(log.c, "LOG_DAYS", 14)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.dir.cleanup)
+
+    def text(self):
+        return log.files()[-1].read_text()
+
+    def test_a_request_from_start_to_finish(self):
+        a = agent.Agent(show=lambda t: None, do=lambda *x: "opened telegram", small=None, big=None)
+        a.handle("open telegram")
+        self.assertEqual([line.split()[1] for line in self.text().splitlines()], ["request", "did", "finished"])
+        self.assertIn('result="opened telegram"', self.text())
+        self.assertEqual((log.files()[-1].stat().st_mode & 0o777, self.logs.stat().st_mode & 0o777), (0o600, 0o700))
+
+    def test_private_things_stay_out(self):
+        a = agent.Agent(show=lambda t: None, do=lambda *x: "my diary", small=lambda m, **k: ("read diary.txt", {"logprobs": [0]}),
+                        big=lambda m, **k: ("say ok", {}))
+        a.handle("what does my diary file say")
+        log.write("heard", text="Zivi, type hunter2 and more")
+        log.write("plan", reply="click box\ntype hunter2")
+        log.write("command", cmd="curl -H 'token: hunter2' x", asked="my password is hunter2")
+        self.assertNotIn("my diary\"", self.text().replace('text="what does my diary', ""))
+        self.assertNotIn("hunter2", self.text())
+        self.assertIn("type (16 characters)", self.text())
+
+    def test_one_line_each_and_old_days_go(self):
+        self.logs.mkdir()
+        for name in ("2020-01-01.log", "notes.log"):
+            (self.logs / name).touch()
+        log.write("x", a="one\ntwo")
+        try:
+            raise ValueError("bad")
+        except ValueError as e:
+            log.error("here", e)
+        self.assertEqual(len(self.text().splitlines()), 2)
+        self.assertIn("test_zivi.py", self.text())
+        self.assertEqual(sorted(p.name for p in self.logs.iterdir())[1:], ["notes.log"])
+        self.assertEqual(len(log.files()), 1)
+
+    def test_a_full_disk_breaks_nothing(self):
+        with mock.patch.object(log.os, "open", side_effect=OSError("full")):
+            log.write("x", a=1)
 
 
 class Closing(unittest.TestCase):

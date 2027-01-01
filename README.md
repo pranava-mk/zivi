@@ -91,6 +91,10 @@ Closing saves first. If the app asks about unsaved work, zivi presses its Save b
 and a terminal that is still running something asks before it closes.
 
 The models run with no network access and cannot see your home folder. Screenshots and recordings are not kept. Your voice is stored as a list of numbers, readable only by you.
+Zivi keeps a log in `~/.local/share/zivi/logs` so you can see why it did something: the requests it heard, what it ignored and why, each action, timings and errors.
+`zivi log` shows the latest lines. The log includes what you say near it, its answers about your screen and the output of failed commands. It leaves out other voices, calls, file contents and text you dictate with "type".
+Only you can read it, and days older than two weeks are deleted. `ZIVI_LOG_DAYS=0` turns it off.
+
 Web searches open in your normal browser, so those do leave your machine.
 
 I ran memory checkers, a secret scan and fake attacks against it, and fixed four real holes. The thread checker still reports races

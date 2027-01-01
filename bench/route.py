@@ -11,7 +11,9 @@ from statistics import mean, median
 
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 import graded  # noqa: E402
-from zivi import actions, agent, engine, fast  # noqa: E402
+from zivi import actions, agent, engine, fast, log  # noqa: E402
+
+log.c.LOG_DAYS = 0
 
 
 APPS = {"browser", "terminal", "files", "spotify", "telegram", "calendar", "calculator", "editor", "obsidian"}

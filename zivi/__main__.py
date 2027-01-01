@@ -8,7 +8,7 @@ import tarfile
 import time
 import zipfile
 
-from . import config as c, engine
+from . import config as c, engine, log
 from .desktop import desk
 
 USAGE = """zivi setup        build the engine, download the model (24 GB) and prepare it
@@ -17,6 +17,7 @@ zivi talk         start listening, and again to stop (bind this to a key)
 zivi voice        learn your voice again
 zivi ask TEXT     type a request instead
 zivi run TEXT     one request in the terminal, with timings, no overlay
+zivi log          what it heard, decided and did (zivi log follow: live)
 zivi status       what is running"""
 
 
@@ -127,6 +128,17 @@ def main(argv):
         from .agent import Agent
         r = Agent(confirm=confirm).handle(rest)
         print(f"[{r['route']}, first action {r['first_action_s'] or 0:.2f}s]")
+    elif cmd == "log":
+        days = log.files()
+        if not days:
+            print(f"nothing yet in {c.LOGS}")
+        elif rest == "follow":
+            try:
+                subprocess.run(["tail", "-n", "20", "-F", days[-1]])
+            except KeyboardInterrupt:
+                pass
+        else:
+            print(f"{days[-1]}\n" + "".join(days[-1].read_text(errors="replace").splitlines(True)[-60:]), end="")
     elif cmd == "status":
         for e in (engine.SMALL, engine.BIG, engine.EYES):
             print(f"{e.name}:", "ready" if e.healthy() else "off")

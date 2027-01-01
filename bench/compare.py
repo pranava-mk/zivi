@@ -15,7 +15,9 @@ from pathlib import Path
 from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from zivi import agent, config as c, engine, fast  # noqa: E402
+from zivi import agent, config as c, engine, fast, log  # noqa: E402
+
+log.c.LOG_DAYS = 0
 
 REQUESTS = [
     "open spotify", "set the volume to 40",

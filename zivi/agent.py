@@ -3,7 +3,7 @@ import re
 import threading
 import time
 
-from . import actions, engine, fast, screen, shell
+from . import actions, engine, fast, log, screen, shell
 from .desktop import desk
 
 # Constant text first: the engine keeps it cached, so a request only pays for its own words.
@@ -144,16 +144,20 @@ class Agent:
             raise actions.Declined("stopped")
         if self.first_action is None:
             self.first_action = time.monotonic() - self.t0
+        t0 = time.monotonic()
         if verb == "say":
+            log.write("say", text=arg)
             self.show(arg)
             return True, ""
         try:
             result = self.do(verb, arg, self.confirm, self.tainted)
         except actions.Declined as e:
             self.failed = isinstance(e, actions.LeftOpen)
+            log.write("did", verb=verb, arg=arg, ok=False, result=str(e), secs=time.monotonic() - t0)
             self.show(str(e) if self.failed else "Stopped")
             raise
         except Exception as e:                      # reported to the user and to the model
+            log.write("did", verb=verb, arg=arg, ok=False, result=f"{type(e).__name__}: {e}", retry=quiet or None, secs=time.monotonic() - t0)
             if quiet:
                 self.first_action = None
             else:
@@ -161,6 +165,8 @@ class Agent:
             self.failed = not quiet
             return False, f"error: {e}"
         self.failed = False
+        log.write("did", verb=verb, arg=arg, ok=True, secs=time.monotonic() - t0,      # not what is in a file
+                  result=f"({len(result)} characters)" if verb in actions.LOOKUPS else result)
         if verb in actions.LOOKUPS:
             self.tainted = True
         else:
@@ -171,10 +177,15 @@ class Agent:
         self.t0, self.first_action, self.tainted = time.monotonic(), None, False
         self.failed = False
         self.stop.clear()
+        log.write("request", text=text)
+        route = "error"
         try:
-            return {"route": self._handle(text), "first_action_s": self.first_action}
+            route = self._handle(text)
         except actions.Declined:
-            return {"route": "stopped", "first_action_s": self.first_action}
+            route = "stopped"
+        finally:
+            log.write("finished", route=route, failed=self.failed, first_s=self.first_action, secs=time.monotonic() - self.t0)
+        return {"route": route, "first_action_s": self.first_action}
 
     def command(self, request, window=False):
         """Run a shell command you asked for. What it prints goes on the card and to no model."""
@@ -185,10 +196,14 @@ class Agent:
         except actions.ActionError:                  # a desktop that hides its windows
             front = None
         where = desk.folder(front) or shell.HOME
+        cmd = None
         try:
+            t0 = time.monotonic()
             cmd = shell.write(request, self.plain, where)
+            wrote = time.monotonic() - t0
             window = window or shell.LONG.search(cmd) is not None
             risk = shell.risk(cmd) or ("ask" if window else "")
+            log.write("command", asked=request, cmd=cmd, folder=shell.short(where), check=risk or "none", window=window, wrote_s=wrote)
             if risk:
                 what = f"Run{' in a terminal' if window else ''}, in {shell.short(where)}:  {cmd}"
                 if not (self.confirm(what, hand=True) if risk == "hand" else self.confirm(what)):
@@ -201,12 +216,15 @@ class Agent:
                 self.show(f"Running in a terminal: {cmd}")
                 return
             self.partial(f"$ {cmd}")
+            t0 = time.monotonic()
             code, out = shell.run(cmd, where, self.stop, top=not risk)
+            log.write("ran", code=code, secs=time.monotonic() - t0, output=out[:800] if code else f"({len(out)} characters)")
         except actions.Declined:
             self.show("Stopped")
             raise
         except actions.ActionError as e:
             self.failed = True
+            log.write("command", asked=request, cmd=cmd, refused=str(e))
             self.show(str(e))
             return
         self.failed = code != 0
@@ -233,12 +251,17 @@ class Agent:
             if w.get("rect"):
                 x, y, wide, tall = w["rect"]
                 w["part"] = ((x - scr["x"]) / scr["w"], (y - scr["y"]) / scr["h"], wide / scr["w"], tall / scr["h"])
-            self.show(screen.explain(question, ppm, lambda: desk.capture(scr, 960), w, talk(self.plain), talk(self.eyes), self.partial).strip())
+            used = []
+            answer = screen.explain(question, ppm, lambda: desk.capture(scr, 960), w, talk(self.plain), talk(self.eyes),
+                                    lambda text: (used.append("picture"), self.partial(text))).strip()
+            log.write("screen", app=w.get("app"), by=used[0] if used else "text", answer=answer, secs=time.monotonic() - self.t0)
+            self.show(answer)
         except actions.Declined:
             self.show("Stopped")
             raise
         except actions.ActionError as e:
             self.failed = True
+            log.error("screen", e)
             self.show(f"I cannot see the screen: {e}")
         finally:
             screen.forget()
@@ -274,7 +297,9 @@ class Agent:
         reply, stats = self.small(messages, max_tokens=120, extra={"grammar": GRAMMAR})
         plan = [actions.parse(line) for line in reply.split("\n") if line.strip()]
         sure = stats.get("logprobs") and min(stats["logprobs"]) >= SURE
-        return plan if plan and sure and all(p and p[0] != "say" for p in plan) else None
+        use = plan and sure and all(p and p[0] != "say" for p in plan)
+        log.write("plan", model="small", reply=reply, sure=min(stats.get("logprobs") or [0]), used=bool(use), secs=stats.get("total_s"))
+        return plan if use else None
 
     def run(self, plan):
         """Results the model has to see: a lookup or a failure ends the run."""
@@ -310,6 +335,7 @@ class Agent:
             if buf.startswith("say ") and not results:
                 self.partial(buf[4:])
 
-        reply, _ = self.big(messages, on_text=piece, extra={"grammar": GRAMMAR})
+        reply, stats = self.big(messages, on_text=piece, extra={"grammar": GRAMMAR})
+        log.write("plan", model="big", reply=reply, first_s=stats.get("first_s"), secs=stats.get("total_s"))
         line(buf)
         return reply, results

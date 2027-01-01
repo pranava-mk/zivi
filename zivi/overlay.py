@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango, Gtk4LayerShell as Layer  # noqa: E402
 
-from . import actions, config as c, ears, engine, fast, voice  # noqa: E402
+from . import actions, config as c, ears, engine, fast, log, voice  # noqa: E402
 from .agent import Agent, prompt  # noqa: E402
 from .desktop import desk  # noqa: E402
 from .sounds import Sounds  # noqa: E402
@@ -186,7 +186,8 @@ class Overlay:
         self.asking = True
         self.sounds.play("ask")
         GLib.idle_add(self.ask, "".join(ch for ch in what if ch.isprintable()))
-        self.answered.wait(20)
+        answered = self.answered.wait(20)
+        log.write("asked", what=what, needs_key=hand, answer="yes" if self.answer else "no" if answered else "no answer in 20 s")
         self.asking = False
         GLib.idle_add(self.release)
         threading.Event().wait(0.2)      # keyboard focus goes back to the app first
@@ -220,6 +221,7 @@ class Overlay:
             self.voice = self.voice or ears.Voice()
             self.ears.start()
         except Exception as e:
+            log.error("microphone", e)
             self.sounds.play("failed")
             return self.card(body=f"I cannot listen: {e}", hide=True)
         self.used = self.asked = time.monotonic()
@@ -227,11 +229,13 @@ class Overlay:
         if not self.voice.owner:
             return self.lesson([])
         threading.Thread(target=warm_big, daemon=True).start()
+        log.write("mic", on=True)
         self.sounds.play("listening")
         self.say("")
         self.rest()
 
     def sleep(self, why="Not listening"):
+        log.write("mic", on=False, why=why)
         if self.ears:
             self.ears.stop()
         self.learning, self.half, self.until = None, None, 0
@@ -263,7 +267,9 @@ class Overlay:
         self.learning = None
         try:
             self.voice.learn(done)
+            log.write("voice", learned=True)
         except Exception as e:
+            log.error("learning the voice", e)
             self.sounds.play("failed")
             return self.lesson([], f"Once more please, {e}")
         self.sounds.play("done")
@@ -326,7 +332,7 @@ class Overlay:
                     return
                 sentence.over.wait(max(0.2 - (time.monotonic() - t0), 0.02))
         except Exception as e:                       # captions are an extra, the sentence itself goes on
-            print(f"live: {e}", flush=True)
+            log.error("live words", e)
 
     def still(self, sentence, text, who):
         """Show it, unless a newer sentence or the result of this one is already there."""
@@ -350,7 +356,7 @@ class Overlay:
         try:
             self.sort(samples if samples is not None else sentence.samples(), end, sentence)
         except Exception as e:                       # one bad sentence must not end the listening
-            print(f"ears: {e}", flush=True)
+            log.error("listening", e)
 
     def result(self, sentence, text, who="", secs=3):
         """How a sentence ended, unless the next one has started."""
@@ -372,6 +378,7 @@ class Overlay:
     def sort(self, samples, end, sentence):
         """Was that you, and was it for zivi? The card says what became of it, and nothing else happens."""
         secs = len(samples) / ears.RATE
+        note = lambda what, **more: log.write("heard", result=what, secs=secs, **more)  # noqa: E731
         if self.learning is not None:
             if secs < ears.LESSON_S:
                 GLib.idle_add(self.lesson, self.learning, "A little longer, the whole line please:")
@@ -381,17 +388,18 @@ class Overlay:
         t0 = time.monotonic()
         dictating, call = sentence.elsewhere.result()
         if secs >= ears.LONGEST_S - 1 or dictating:
+            note("ignored, dictating in Hex" if dictating else "ignored, too long")
             return self.result(sentence, "")
         text = None
         if sentence.named:
             text = self.write_down(samples, end, sentence)
             if not fast.called(text):                # just the name: the next sentence is for zivi
                 self.until = time.monotonic() + 8
-                print("ears: my name", flush=True)
+                note("name only")
                 return self.result(sentence, "Yes?", "you", 8)
         like = self.voice.score(samples)
         if like < (ears.SAME_SHORT if t0 < self.until and secs < 1.2 and not self.asking else ears.SAME):
-            print(f"ears: somebody else ({like:.2f}, {secs:.1f}s)", flush=True)
+            note("ignored, another voice", voice=like)
             return self.result(sentence, "another voice", "other", 1.5)
         if self.half is not None and t0 < self.half_until:      # "set the volume to" ... "forty"
             samples, text, end = [*self.half, *[0.0] * (ears.RATE // 6), *samples], None, float("inf")
@@ -399,8 +407,10 @@ class Overlay:
         text = text or self.write_down(samples, end, sentence)
         took = time.monotonic() - t0
         if not text or not self.ears.on():
+            note("no words" if not text else "already off", voice=like)
             return self.result(sentence, "")
         if self.asking:                              # a question is open: only yes or no counts
+            note("while a question was open", voice=like, text=text)
             if self.by_hand and fast.is_(fast.YES, text):
                 return self.result(sentence, "This one needs the Y key", "you", 6)
             if fast.is_(fast.YES, text) or fast.is_(fast.NO, text):
@@ -411,6 +421,7 @@ class Overlay:
             GLib.idle_add(self.sleep)
             return
         if self.busy.locked() and fast.is_(fast.STOP, text):
+            note("stop", voice=like, text=text)
             self.agent.stop.set()
             self.todo.clear()
             return self.result(sentence, "")
@@ -424,15 +435,16 @@ class Overlay:
         called = t0 < self.until or named
         if fast.unfinished(rest):
             self.half, self.half_until = samples, now + 4
+            note("waiting for the rest", voice=like, text=text)
             return self.result(sentence, f"{text.rstrip('.')} ...", "you", 4)
         if not called and (call or not fast.meant(text, has_window, has_app)):
-            print(f"ears: not for me ({like:.2f}, {took:.2f}s)", flush=True)
+            note("ignored, during a call" if call else "ignored, not for zivi", voice=like, text=None if call else text, took_s=took)
             return self.result(sentence, "" if call else f"{text}\n\u201czivi\u201d first, if that was for me", "other", 2.5)
         self.until = 0
         self.asked = now
         if not sentence.named:
             self.sounds.play("heard")
-        print(f"ears: you ({like:.2f}), understood {took:.2f}s after you stopped", flush=True)
+        note("for zivi", voice=like, text=text, named=bool(named), took_s=took)
         self.result(sentence, "")
         self.work(rest)
 
@@ -485,9 +497,9 @@ class Overlay:
                 return
             GLib.idle_add(self.card, text, "...")
             r = self.agent.handle(text)
-            print(f"{r['route']}: first action {r['first_action_s'] or 0:.2f}s", flush=True)
             self.sounds.play("failed" if self.agent.failed else "off" if r["route"] == "stopped" else "done")
         except Exception as e:                       # keep the service alive, tell the user
+            log.error("request", e)
             self.sounds.play("failed")
             GLib.idle_add(self.add, f"Could not do that: {e}")
         finally:
@@ -545,7 +557,7 @@ def warm():
         engine.SMALL.warm(prompt())
         print("ready", flush=True)
     except (OSError, RuntimeError) as e:
-        print(f"warm: {e}", flush=True)
+        log.error("small model", e)
 
 
 def warm_big():
@@ -554,10 +566,12 @@ def warm_big():
         try:
             engine.BIG.warm(prompt())
         except (OSError, RuntimeError) as e:
-            print(f"warm: {e}", flush=True)
+            log.error("big model", e)
 
 
 def main():
+    log.write("start", version=c.version(), free_gb=engine.free_gb())
+    threading.excepthook = lambda a: log.error("thread", a.exc_value)
     app = Gtk.Application(application_id="in.zivi.overlay")
 
     def activate(a):
