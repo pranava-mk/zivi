@@ -1,72 +1,75 @@
-# zivi
+![Four requests and what answers each one: a rule, a small model, the screen reader, or a 30B model](docs/routes.svg)
 
-A private, on-device personal agent that runs my machine, my phone and my errands.
-
-## Goals
-1. **Local brain:** run the strongest model this laptop can handle (i5-1135G7, 16 GB RAM, NVMe, no GPU) by streaming weights from disk instead of loading the whole model into RAM.
-2. **Full agency over my stuff:** system tools, files, browser sessions, Android phone control.
-3. **Real-world actions with guardrails:** shopping (Blinkit, Amazon, Flipkart) and rides (Uber, Rapido). Payments go through a vault and need my explicit approval every time.
-4. **Long-running workflows** that keep nudging my life in the right direction: money, health, learning, peace.
-
-## Prior art to reuse (not rebuild)
-- llama.cpp: mmap weights from disk, GGUF quantisation, CPU inference
-- MoE models with few active parameters (e.g. Qwen3-30B-A3B): only a small slice of the weights is used per token, so streaming from disk is practical
-- AirLLM: layer-by-layer loading for very large models (very slow on CPU)
-- PowerInfer and Apple's "LLM in a flash" paper: hot/cold neuron offloading, flash-to-RAM streaming
-- Android control: adb + scrcpy, UI automation
-
-## Status
-Working: voice or text in, desktop actions out, with a small model in RAM and a 30B model streamed from disk.
+zivi does things on your Linux desktop when you ask, by voice or by typing. The models run on your own machine.
+I built it on a laptop with an i5, 16 GB of RAM and no graphics card, so that is the machine it has to be good on.
 
 ```
-zivi setup       # builds the engine, downloads both models (22 GB, checksums verified)
-zivi talk        # Super+Z: press to speak, press again to send
+curl -fsSL https://raw.githubusercontent.com/pranava-mk/zivi/main/install.sh | bash
+```
+
+The installer is for Arch and Omarchy. It asks before it installs packages and again before it downloads 24 GB of models.
+
+```
 zivi ask "open telegram and set brightness to sixty"
-zivi run "..."   # same, in the terminal, with timings
-zivi down
+zivi ask "click settings and then click cancel"
+zivi talk        # press to speak, press again to send. Bind it to a key.
+zivi down        # stop it and give the memory back
 ```
 
-The 30B stops after 3 idle minutes and the small model after 10, which gives their memory back.
+On Hyprland I use Super+Z. Voice needs a `hex` command that can run `hex transcribe file.wav`. Without one, typing still works.
 
-### How it is fast
-1. **Rules.** Plain requests ("open spotify", "volume 40") need no model.
-2. **Small model.** Gemma 4 E2B plans the commands. It only acts: answers, refusals, doubts (a token below the
-   `SURE` threshold) and anything after a file lookup go to the 30B.
-3. **30B streamed from disk.** Qwen3-30B-A3B uses 8 of 128 experts per layer for each token. `engine/stream`
-   (from [moe-stream](https://github.com/Wok3b/moe-stream), MIT) keeps the busy experts in RAM and reads the rest from the SSD.
-4. **Saved instructions.** The prompt cache is kept on disk.
+## Who answers
 
-### Measured (i5-1135G7, 16 GB RAM, model timings, nothing run on the desktop)
-`bench/route.py FINAL`, 40 graded requests written after tuning ended:
+Plain requests such as "volume 40" match a rule and never touch a model. Gemma 4 E2B plans anything with a few steps in it.
+When Gemma is unsure, or you asked a question, Qwen3 30B takes over. That model is 18.6 GB and it runs here under an 8 GB cap:
+each token only needs 8 of the 128 experts in a layer, so zivi keeps the busy ones in RAM and reads the others from the SSD.
 
-| | 30B alone | zivi |
+To click something, zivi takes a screenshot in memory and looks for the words with Tesseract. If the thing has no words on it,
+such as a gear, Qwen3-VL 2B looks at the picture.
+
+## What it got right, and what it didn't
+
+| Test | Result |
+|---|---|
+| 40 spoken-style requests, graded | 38 right. The 30B alone gets 40 but takes 2.83 s where zivi takes 0.51 s (medians) |
+| 55 things to click on made-up app screens | 54 found |
+| 7 live requests on my Omarchy desktop | 6 worked. It missed a gear icon and wrongly said it had clicked |
+
+After that miss, zivi looks twice at small icons and tells you when a click changed nothing on screen. Small icons are still its weak spot,
+and the first icon on a new screen takes around 15 seconds. The first question after a break is slow too, 15 to 17 seconds, while the 30B loads.
+
+The code for these is in [`bench`](bench) and [`tests`](tests). Your numbers will differ with your SSD and RAM.
+
+## Where it runs
+
+| | Apps, windows, typing | Clicking |
 |---|---|---|
-| right | 40/40 | 38/40 |
-| median total | 2.83 s | 0.51 s |
-| the 20 the small model handled | 2.80 s | 0.43 s |
-| the 13 that went to the 30B | 3.67 s | 3.96 s |
+| Hyprland (Omarchy) | yes | yes |
+| Sway | yes | yes |
+| X11 | yes | not yet |
+| GNOME or KDE on Wayland | no | no |
+| Windows, macOS | no | no |
 
-`bench/compare.py`, 8 requests against FreeDive's engine flags on the 30B: 382 s against 28 s. The baseline runs on
-zivi's llama.cpp build with `--no-repack` added, because with the exact flags the kernel killed it at 8 GB.
-It compares engines, not the full apps. One run each.
+It also needs systemd and an x86_64 processor.
 
-- Questions are not faster than the 30B alone. RAM bandwidth (about 43 GB/s) caps this model near 29 tokens/s.
-- The first question after the 30B has stopped took 15 to 17 s in the full app.
+## What it will not do behind your back
 
-### Security
-- Official llama.cpp at a pinned commit, plus `engine/llama.patch` and the vendored `engine/stream`.
-- Engines run sandboxed: no network, no view of the home folder, a private unix socket, no capabilities.
-- A fixed list of verbs and no shell. Typing, key presses and closing windows ask first.
-- After zivi reads a file, a file search or window titles, every action asks first, so text in a file cannot act alone.
-- File reads stay in the home folder and refuse hidden paths and names that look like secrets.
-- A failed disk read stops the engine instead of computing with bad data.
+It has a fixed list of actions and no shell. Typing, pressing keys and closing windows ask first. So does clicking something
+that says Send, Buy, Delete or the like. Once zivi has read a file or a window title, every action asks, because that text could be trying to give it orders.
 
-Checked: AddressSanitizer and UBSan clean on two requests; semgrep and gitleaks found nothing exploitable; prompt
-injection tried with the real models. ThreadSanitizer reports races, in stock llama.cpp too; those that touch the
-streaming code are between its callbacks and llama.cpp's own compute threads. This is testing, not proof of no holes.
+The models run with no network access and cannot see your home folder. Screenshots and recordings are not kept.
+Web searches open in your normal browser, so those do leave your machine.
 
-### Not yet
-- It does not see the screen, so it cannot click a button by name.
-- No spoken replies, phone control, shopping or rides.
+I ran memory checkers, a secret scan and fake attacks against it, and fixed four real holes. The thread checker still reports races
+in the engine, most of them also in stock llama.cpp. Treat zivi as an early project that can move your mouse.
 
-Tests: `python3 -m unittest discover -s tests`
+## Next
+
+Giving it a goal and letting it work out the steps. Right now it does the steps you say.
+
+## Built on
+
+[llama.cpp](https://github.com/ggml-org/llama.cpp) at a pinned commit, and [moe-stream](https://github.com/Wok3b/moe-stream) by Wok3b for
+reading experts from disk, which lives in `engine/stream` under its own MIT licence. zivi is MIT too. The models have their own licences.
+
+Run the tests with `python3 -m unittest discover -s tests`.

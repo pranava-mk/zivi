@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-label="Which part of zivi answers a request, and how long it takes">
+<style>.p{fill:#efe9dc}.i{fill:#1d1b18}.m{fill:#6d665a}.r{fill:#c8401f}.l{stroke:#1d1b18;stroke-width:1.5}.g{stroke:#cfc6b3;stroke-width:1}text{font-family:Georgia,"Times New Roman",serif}.s{font-size:17px}.q{font-size:23px}.n{font-size:26px}</style>
+<rect class="p" width="1200" height="560"/>
+<text class="i" x="48" y="84" font-size="52">zivi</text><text class="m" x="150" y="84" font-size="22">You ask. The smallest thing that can do it, does it.</text>
+<line class="g" x1="560" x2="560" y1="132" y2="490"/><text class="m s" x="560" y="516" text-anchor="middle">0 s</text>
+<line class="g" x1="690" x2="690" y1="132" y2="490"/><text class="m s" x="690" y="516" text-anchor="middle">1 s</text>
+<line class="g" x1="820" x2="820" y1="132" y2="490"/><text class="m s" x="820" y="516" text-anchor="middle">2 s</text>
+<line class="g" x1="950" x2="950" y1="132" y2="490"/><text class="m s" x="950" y="516" text-anchor="middle">3 s</text>
+<line class="g" x1="1080" x2="1080" y1="132" y2="490"/><text class="m s" x="1080" y="516" text-anchor="middle">4 s</text>
+<text class="i q" x="48" y="172">open spotify</text><text class="m s" x="48" y="198">a rule, no model</text>
+<rect class="r" x="560" y="150" width="4" height="34"/><text class="i n" x="576" y="177">instant</text>
+<text class="i q" x="48" y="258">open telegram and set brightness to sixty</text><text class="m s" x="48" y="284">Gemma 4 E2B, in RAM</text>
+<rect class="r" x="560" y="236" width="56" height="34"/><text class="i n" x="628" y="263">0.43 s</text>
+<text class="i q" x="48" y="344">click save</text><text class="m s" x="48" y="370">Tesseract reads the screen, then the mouse moves</text>
+<rect class="r" x="560" y="322" width="299" height="34"/><text class="i n" x="871" y="349">2.3 s</text>
+<text class="i q" x="48" y="430">why is the sky blue</text><text class="m s" x="48" y="456">Qwen3 30B, read off the SSD as it thinks</text>
+<rect class="r" x="560" y="408" width="520" height="34"/><text class="i n" x="1092" y="435">4 s</text>
+<line class="l" x1="560" x2="560" y1="132" y2="490"/><text class="m s" x="48" y="540">Warm models on an i5-1135G7 with 16 GB RAM and no graphics card.</text></svg>
