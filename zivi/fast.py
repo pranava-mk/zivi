@@ -56,6 +56,19 @@ def is_(rule, text):
     return rule.fullmatch(plain(NAME.sub("", plain(text))).replace(",", "")) is not None
 
 
+def called(text):
+    """What follows the name, for a sentence in which the name was heard. It is often written down as something else."""
+    t = plain(text)
+    if NAME.match(t):
+        return plain(NAME.sub("", t))
+    ws = t.split()
+    for skip in range(min(4, len(ws))):
+        rest = POLITE.sub("", " ".join(ws[skip:]).strip(" ,.!?"))
+        if rest and (match(rest) or REQUEST.match(rest)):
+            return rest
+    return "" if len(ws) < 3 else t
+
+
 def unfinished(text):
     t = POLITE.sub("", NAME.sub("", plain(text)))
     return OPEN_END.fullmatch(t) is not None and not re.fullmatch(r"turn (it|this|that|.* (light|lights|music)) on", t, re.I)

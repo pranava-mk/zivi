@@ -23,7 +23,10 @@ On Hyprland I use Super+Z. Voice needs [Hex](https://github.com/anomalyco/hex) (
 Press the key once and zivi keeps listening until you press it again or say "stop listening". The first time, you read three lines
 aloud so it learns your voice (`zivi voice` does that again). After that:
 
+- A waveform moves with the microphone, and your words appear next to it while you speak. In a call they stay off the screen.
+- Say "zivi" and it answers "Yes?". The next thing you say is for it.
 - Somebody else talking, a video or a bag landing on the desk does nothing. It compares each sentence with your voice first.
+- When it ignores a sentence, the card says why: another voice, or you left out its name.
 - It acts on things that sound like a request, such as "close telegram". For questions, say its name: "zivi, what is 12 plus 30".
 - While another app uses the microphone, such as a call, it only answers to its name.
 - Soft tones tell you what it is doing: listening, heard you, still thinking, done, needs a yes or no, failed. `ZIVI_SOUND=0` turns them off.
@@ -31,6 +34,8 @@ aloud so it learns your voice (`zivi voice` does that again). After that:
 
 On recordings of 40 people, cut to 2 seconds, the voice check let in 1.5% of the strangers and missed the right person 0.3% of the time.
 One second with somebody else talking underneath is harder: it missed 6.8%. Say it again and it usually gets through.
+The name has its own small detector, because a transcriber often writes nothing for one short word. With twelve computer-made voices it
+caught a lone "zivi" 20 times out of 24, and an hour of audiobooks never set it off.
 It is a filter, not a lock: a recording of you would pass, so sending, buying, deleting and typing still ask.
 
 ## Who answers
@@ -90,6 +95,6 @@ Giving it a goal and letting it work out the steps. Right now it does the steps 
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) at a pinned commit, and [moe-stream](https://github.com/Wok3b/moe-stream) by Wok3b for
 reading experts from disk, which lives in `engine/stream` under its own MIT licence. Listening uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx),
-[Silero VAD](https://github.com/snakers4/silero-vad) and a [3D-Speaker](https://github.com/modelscope/3D-Speaker) voice model. zivi is MIT too. The models have their own licences.
+[Silero VAD](https://github.com/snakers4/silero-vad) a [3D-Speaker](https://github.com/modelscope/3D-Speaker) voice model and the sherpa-onnx keyword model. zivi is MIT too. The models have their own licences.
 
 Run the tests with `python3 -m unittest discover -s tests`.

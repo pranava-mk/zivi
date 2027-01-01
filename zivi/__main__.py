@@ -4,6 +4,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import time
 import zipfile
 
@@ -58,13 +59,23 @@ def fetch(url, sha):
 
 
 def ears():
-    """Hands-free listening: 45 MB."""
+    """Hands-free listening: 80 MB."""
     wheel = c.EARS_WHEELS.get(f"{sys.version_info[0]}.{sys.version_info[1]}")
     if not wheel:
         print("  hands-free listening needs Python 3.12 to 3.14, so zivi talk stays press to speak, press to send")
         return
     for url, sha in (c.VAD_MODEL, c.VOICE_MODEL):
         fetch(url, sha)
+    if not (c.NAME / "tokens.txt").exists():
+        fetch(*c.NAME_MODEL)
+        tar = c.MODELS / c.NAME_MODEL[0].rsplit("/", 1)[1]
+        part = c.NAME.with_suffix(".part")
+        shutil.rmtree(part, ignore_errors=True)
+        with tarfile.open(tar) as t:
+            t.extractall(part, filter="data")
+        next(part.iterdir()).rename(c.NAME)
+        part.rmdir()
+        tar.unlink()
     if (c.EARS / "sherpa_onnx").is_dir():
         return
     part = c.EARS.with_suffix(".part")

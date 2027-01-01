@@ -2,12 +2,14 @@
 import os
 import signal
 import subprocess
+import threading
 import time
 
 from . import config as c
 
 WAV = c.RUN / "ask.wav"
 PID = c.RUN / "record.pid"
+ONE = threading.Lock()
 MAX_S = 30          # the overlay stops a forgotten recording after this long
 
 
@@ -42,8 +44,14 @@ def stop():
 
 
 def transcribe(path=WAV):
+    """Hex keeps its model loaded, so a short sentence takes about 0.2 s. It takes one at a time and refuses a second."""
     try:
-        p = subprocess.run(["hex", "transcribe", str(path)], capture_output=True, text=True, timeout=60)
+        with ONE:
+            for _ in range(20):
+                p = subprocess.run(["hex", "transcribe", str(path)], capture_output=True, text=True, timeout=60)
+                if not p.returncode or "busy" not in p.stderr:
+                    break
+                time.sleep(0.1)                  # somebody else is using Hex
     finally:
         path.unlink(missing_ok=True)         # the recording is not kept
     if "no speech" in p.stderr:

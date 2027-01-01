@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections import deque
 
 from . import config as c
 from .desktop.base import ActionError, run
@@ -16,6 +17,9 @@ FRAME = 512                 # samples the voice detector takes at a time, 32 ms
 PAUSE_S = 0.45              # this much silence ends a sentence
 LONGEST_S = 15              # longer than this is not a request
 SAME = 0.36                 # how alike two voices have to be (bench/voices.py)
+SAME_SHORT = 0.25           # right after the name, for an answer too short to judge well
+LEAD = 12                   # frames kept from before speech was noticed
+NAME_SOUNDS = c.Path(__file__).with_name("name.txt")
 LESSON = ("Open the browser and go to workspace three.",
           "Remind me in twenty minutes to call the office back.",
           "Close this window, then turn the volume down a little.")
@@ -104,6 +108,11 @@ def in_a_call():
     return ""
 
 
+def elsewhere():
+    """(talking into Hex, name of the app that has the microphone)"""
+    return dictating(), in_a_call()
+
+
 def dictating():
     """Words spoken into a Hex dictation or meeting are not for zivi."""
     try:
@@ -113,14 +122,32 @@ def dictating():
         return False
 
 
+class Sentence:
+    """Speech from its first sound on. It grows while you talk, so it can be written down before you finish."""
+
+    def __init__(self, start, frames, elsewhere=None):
+        self.start, self.frames, self.elsewhere = start, frames, elsewhere     # start: samples since the microphone went on
+        self.over = threading.Event()
+        self.named = self.other = False
+        self.draft = (0, "")                     # how far it was written down, and what it said
+
+    def samples(self):
+        import numpy as np
+        return np.concatenate(self.frames[:])
+
+    def secs(self):
+        return len(self.frames) * FRAME / RATE
+
+
 class Ears:
     """Reads the microphone on its own thread and hands over each finished sentence.
 
-    started() is called when speech begins, heard(samples) when it ends, lost(reason) when the microphone goes away.
+    started(sentence) is called when speech begins, named(sentence) the moment the name is heard, heard(samples, end,
+    sentence) when it is over, level(0 to 1) for every 32 ms of sound and lost(reason) when the microphone goes away.
     """
 
-    def __init__(self, heard, started=lambda: None, lost=lambda why: None):
-        self.heard, self.started, self.lost = heard, started, lost
+    def __init__(self, heard, started, named, level, lost):
+        self.heard, self.started, self.named, self.level, self.lost = heard, started, named, level, lost
         self.proc = None
         so = _sherpa()
         cfg = so.VadModelConfig()
@@ -131,6 +158,13 @@ class Ears:
         cfg.sample_rate = RATE
         cfg.num_threads = 1
         self.vad = so.VoiceActivityDetector(cfg, buffer_size_in_seconds=LONGEST_S * 3)
+        self.spotter = None
+        if (c.NAME / "tokens.txt").exists():
+            part = lambda kind, end: str(c.NAME / f"{kind}-epoch-13-avg-2-chunk-8-left-64.{end}")  # noqa: E731
+            self.spotter = so.KeywordSpotter(
+                tokens=str(c.NAME / "tokens.txt"), encoder=part("encoder", "int8.onnx"), decoder=part("decoder", "onnx"),
+                joiner=part("joiner", "int8.onnx"), keywords_file=str(NAME_SOUNDS), num_threads=1,
+                keywords_score=2.0, keywords_threshold=0.15)
 
     def on(self):
         return self.proc is not None
@@ -151,26 +185,61 @@ class Ears:
             proc.terminate()
             proc.wait()
 
+    def _spot(self, stream, frame):
+        stream.accept_waveform(RATE, frame)
+        found = False
+        while self.spotter.is_ready(stream):
+            self.spotter.decode_stream(stream)
+            if self.spotter.get_result(stream):
+                found = True
+                self.spotter.reset_stream(stream)
+        return found
+
     def _read(self, proc):
         import numpy as np
-        talking = False
+        now, count, before, floor, peak, stream = None, 0, deque(maxlen=LEAD), -50.0, -24.0, None
         while True:
             raw = proc.stdout.read(FRAME * 2)
             if self.proc is not proc:
-                return
+                break
             if len(raw) < FRAME * 2:
                 self.proc = None
                 proc.wait()
-                return self.lost("the microphone stopped")
-            self.vad.accept_waveform(np.frombuffer(raw, "<i2").astype(np.float32) / 32768)
-            now = self.vad.is_speech_detected()
-            if now and not talking:
-                self.started()
-            talking = now
+                self.lost("the microphone stopped")
+                break
+            frame = np.frombuffer(raw, "<i2").astype(np.float32) / 32768
+            count += FRAME
+            loud = 10 * float(np.log10(np.mean(frame * frame) + 1e-9))
+            floor = max(min(loud, floor + 0.03), -75)         # the room itself, so silence looks like silence
+            peak = max(loud, peak - 0.05, floor + 26)         # and your own loudest sound fills the bar
+            self.level(min(max((loud - floor - 6) / (peak - floor - 6), 0), 1) ** 2)
+            self.vad.accept_waveform(frame)
+            fresh = [frame]
+            if self.vad.is_speech_detected():
+                if now is None:
+                    fresh = [*before, frame]
+                    now = Sentence(count - FRAME * len(fresh), list(fresh))
+                    stream = self.spotter and self.spotter.create_stream()
+                    self.started(now)
+                else:
+                    now.frames.append(frame)
+            if now and stream and any([self._spot(stream, f) for f in fresh]) and not now.named:
+                now.named = True
+                self.named(now)
+            before.append(frame)
             while not self.vad.empty():
-                said = np.array(self.vad.front.samples, np.float32)
+                said, start = np.array(self.vad.front.samples, np.float32), self.vad.front.start
                 self.vad.pop()
-                self.heard(said)
+                if now:
+                    now.over.set()
+                    self.heard(said, start + len(said), now)
+                now = None
+            if now and not self.vad.is_speech_detected():     # too short to count as speech
+                now.over.set()
+                self.heard(None, count, now)
+                now = None
+        if now:
+            now.over.set()
 
 
 def save(samples, path):

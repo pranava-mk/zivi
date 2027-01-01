@@ -16,7 +16,7 @@ import gi  # noqa: E402
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as Layer  # noqa: E402
+from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango, Gtk4LayerShell as Layer  # noqa: E402
 
 from . import actions, config as c, ears, engine, fast, voice  # noqa: E402
 from .agent import Agent, prompt  # noqa: E402
@@ -29,7 +29,9 @@ CSS = """
 window {{ background: transparent; }}
 .card {{ background: {background}; color: {foreground}; border: 1px solid {accent}; border-radius: 14px;
          padding: 14px 20px; font-size: 15px; }}
-.heard {{ color: {accent}; }}
+.heard, .wave.you, .live.you {{ color: {accent}; }}
+.wave, .live {{ transition: opacity 180ms; }}
+.wave.other, .live.other {{ opacity: .45; }}
 .hint {{ opacity: .65; font-size: 12px; }}
 """
 
@@ -45,6 +47,44 @@ def theme():
     return CSS.format(**colors)
 
 
+def write(label, text, most):
+    """The card takes its smallest size, so every label has to say how wide its words need it to be."""
+    label.set_text(text)
+    label.set_width_chars(min(max(map(len, text.split("\n"))), most))
+    label.set_visible(bool(text))
+
+
+class Wave(Gtk.Widget):
+    """The last second of sound as bars, newest on the right. It takes its colour from the theme."""
+    BARS, WIDE, GAP, TALL = 30, 3, 2, 22
+
+    def __init__(self):
+        super().__init__(valign=Gtk.Align.CENTER, css_classes=["wave"])
+        self.levels = deque([0.0] * self.BARS, maxlen=self.BARS)
+
+    def push(self, level):
+        """From the microphone thread. A silent room is not redrawn."""
+        moving = level > 0 or any(self.levels)
+        self.levels.append(level)
+        if moving:
+            GLib.idle_add(self.queue_draw)
+
+    def do_measure(self, way, _size):
+        n = self.BARS * (self.WIDE + self.GAP) - self.GAP if way == Gtk.Orientation.HORIZONTAL else self.TALL
+        return n, n, -1, -1
+
+    def do_snapshot(self, snap):
+        colour = self.get_color()
+        for i, level in enumerate(list(self.levels)):
+            tall = max(self.WIDE, level * self.TALL)
+            bar = Graphene.Rect().init(i * (self.WIDE + self.GAP), (self.TALL - tall) / 2, self.WIDE, tall)
+            shape = Gsk.RoundedRect()
+            shape.init_from_rect(bar, self.WIDE / 2)
+            snap.push_rounded_clip(shape)
+            snap.append_color(colour, bar)
+            snap.pop()
+
+
 class Overlay:
     def __init__(self, app):
         self.busy = threading.Lock()
@@ -52,10 +92,11 @@ class Overlay:
         self.answered = threading.Event()
         self.lines, self.todo = [], deque()
         self.asking = False
-        self.ears = self.voice = self.learning = self.elsewhere = None
+        self.ears = self.voice = self.learning = self.now = None
+        self.live_id = None
         self.half, self.half_until, self.until, self.asked = None, 0, 0, 0      # an unfinished sentence
         self.pool = ThreadPoolExecutor(1)           # sentences, in the order they were said
-        self.side = ThreadPoolExecutor(1)
+        self.side = ThreadPoolExecutor(2)
         self.sounds = Sounds()
         self.agent = Agent(show=lambda t: GLib.idle_add(self.add, t), confirm=self.confirm,
                            partial=lambda t: GLib.idle_add(self.partial, t))
@@ -75,6 +116,13 @@ class Overlay:
         self.heard = Gtk.Label(xalign=0, wrap=True, max_width_chars=60, css_classes=["heard"])
         self.body = Gtk.Label(xalign=0, wrap=True, max_width_chars=60)
         self.hint = Gtk.Label(xalign=0, css_classes=["hint"])
+        self.wave = Wave()
+        self.live = Gtk.Label(xalign=0, css_classes=["live"], visible=False)
+        self.live.set_ellipsize(Pango.EllipsizeMode.START)     # the newest words stay in sight
+        self.mic = Gtk.Box(spacing=12, visible=False)
+        self.mic.append(self.wave)
+        self.mic.append(self.live)
+        box.append(self.mic)
         for w in (self.heard, self.body, self.hint):
             box.append(w)
         self.win.set_child(box)
@@ -105,11 +153,11 @@ class Overlay:
     def card(self, heard="", body="", hint="", hide=False):
         self.css.load_from_string(theme())
         for label, text in ((self.heard, heard), (self.body, body), (self.hint, hint)):
-            label.set_text(text)
-            label.set_visible(bool(text))
+            write(label, text, 60)
         if self.hide_id:
             GLib.source_remove(self.hide_id)
             self.hide_id = None
+        self.mic.set_visible(bool(self.ears and self.ears.on()))
         self.win.set_default_size(1, 1)              # shrink back to what is shown now
         self.win.set_visible(True)
         if hide:
@@ -161,7 +209,7 @@ class Overlay:
         if self.learning is not None or self.ears and self.ears.on():
             return self.sleep()
         try:
-            self.ears = self.ears or ears.Ears(self.heard_speech, self.speech_starts,
+            self.ears = self.ears or ears.Ears(self.heard_speech, self.speech_starts, self.name_heard, self.wave.push,
                                                lambda why: GLib.idle_add(self.sleep, why))
             self.voice = self.voice or ears.Voice()
             self.ears.start()
@@ -174,6 +222,7 @@ class Overlay:
             return self.lesson([])
         threading.Thread(target=warm_big, daemon=True).start()
         self.sounds.play("listening")
+        self.say("")
         self.rest()
 
     def sleep(self, why="Not listening"):
@@ -220,24 +269,102 @@ class Overlay:
         self.hide_id = None
         if self.ears and self.ears.on() and self.learning is None and not self.busy.locked():
             self.lines = []
-            self.card(hint="\u25cf  listening")
+            self.card()
         return False
 
-    def speech_starts(self):
-        """Called on the microphone thread, so the slow check runs beside it."""
-        self.elsewhere = self.side.submit(ears.dictating)
+    def say(self, text, who="", secs=0):
+        """The words beside the waveform. who: "you" in the accent colour, "other" faded."""
+        if self.live_id:
+            GLib.source_remove(self.live_id)
+            self.live_id = None
+        for w in (self.live, self.wave):
+            w.set_css_classes([w.get_css_classes()[0], *([who] if who else [])])
+        write(self.live, text, 52)
+        self.win.set_default_size(1, 1)
+        if secs:
+            self.live_id = GLib.timeout_add(int(secs * 1000), self.quiet)
+        return False
 
-    def heard_speech(self, samples):
-        self.pool.submit(self._heard, samples, self.elsewhere)
+    def quiet(self):
+        self.live_id = None
+        return self.say("")
 
-    def _heard(self, samples, elsewhere):
+    def speech_starts(self, sentence):
+        """Called on the microphone thread, so everything slow runs beside it."""
+        sentence.elsewhere = self.side.submit(ears.elsewhere)
+        self.now = sentence
+        threading.Thread(target=self.follow, args=(sentence,), daemon=True).start()
+
+    def follow(self, sentence):
+        """Write the sentence down again and again while it is being said, so the words appear as you speak."""
+        path, shown = c.RUN / f"live-{id(sentence)}.wav", ""
         try:
-            self.sort(samples, elsewhere)
+            dictating, call = sentence.elsewhere.result()
+            if dictating or call and not sentence.named or self.learning is not None:
+                return                               # nobody's words go on the screen during a call
+            while not sentence.over.is_set():
+                t0, secs = time.monotonic(), sentence.secs()
+                samples = sentence.samples()
+                # a clip shorter than this says too little about the voice
+                if secs > 1.4 and not sentence.named and self.voice.score(samples) < ears.SAME - 0.06:
+                    sentence.other = True
+                    GLib.idle_add(self.still, sentence, "another voice", "other")
+                    return
+                ears.save(samples, path)
+                text = voice.transcribe(path)
+                sentence.draft = (sentence.start + len(samples), text)
+                if text and text != shown and not (sentence.named and not fast.called(text)):
+                    shown = text
+                    GLib.idle_add(self.still, sentence, text, "you" if sentence.named else "")
+                if time.monotonic() - t0 > 0.7:      # too slow for captions here: leave the machine to the command
+                    return
+                sentence.over.wait(max(0.2 - (time.monotonic() - t0), 0.02))
+        except Exception as e:                       # captions are an extra, the sentence itself goes on
+            print(f"live: {e}", flush=True)
+
+    def still(self, sentence, text, who):
+        """Show it, unless a newer sentence or the result of this one is already there."""
+        if self.now is sentence and not sentence.over.is_set():
+            self.say(text, who)
+        return False
+
+    def name_heard(self, sentence):
+        """The moment the name is heard: show it, and take the next words as meant for zivi. They still have to be yours."""
+        if self.learning is not None or self.asking:
+            return
+        self.until = time.monotonic() + 8
+        self.sounds.play("heard")
+        GLib.idle_add(self.still, sentence, "Yes?", "you")
+
+    def heard_speech(self, samples, end, sentence):
+        if samples is not None or sentence.named:
+            self.pool.submit(self._heard, samples, end, sentence)
+
+    def _heard(self, samples, end, sentence):
+        try:
+            self.sort(samples if samples is not None else sentence.samples(), end, sentence)
         except Exception as e:                       # one bad sentence must not end the listening
             print(f"ears: {e}", flush=True)
 
-    def sort(self, samples, elsewhere):
-        """Was that you, and was it for zivi? Everything else is dropped without a sound."""
+    def result(self, sentence, text, who="", secs=3):
+        """How a sentence ended, unless the next one has started."""
+        def show():
+            if self.now is sentence and self.ears.on():
+                self.say(text, who, secs)
+            return False
+        GLib.idle_add(show)
+
+    def write_down(self, samples, end, sentence):
+        """The last draft when it already covers everything that was said, which saves a round."""
+        covers, text = sentence.draft
+        if covers >= end and text:
+            return text
+        path = c.RUN / "said.wav"
+        ears.save(samples, path)
+        return voice.transcribe(path)
+
+    def sort(self, samples, end, sentence):
+        """Was that you, and was it for zivi? The card says what became of it, and nothing else happens."""
         secs = len(samples) / ears.RATE
         if self.learning is not None:
             if secs < ears.LESSON_S:
@@ -246,53 +373,60 @@ class Overlay:
                 GLib.idle_add(self.lesson, [*self.learning, samples], "Good. Now this one:")
             return
         t0 = time.monotonic()
-        if secs >= ears.LONGEST_S - 1 or elsewhere and elsewhere.result():
-            return
+        dictating, call = sentence.elsewhere.result()
+        if secs >= ears.LONGEST_S - 1 or dictating:
+            return self.result(sentence, "")
+        text = None
+        if sentence.named:
+            text = self.write_down(samples, end, sentence)
+            if not fast.called(text):                # just the name: the next sentence is for zivi
+                self.until = time.monotonic() + 8
+                print("ears: my name", flush=True)
+                return self.result(sentence, "Yes?", "you", 8)
         like = self.voice.score(samples)
-        if like < ears.SAME:
+        if like < (ears.SAME_SHORT if t0 < self.until and secs < 1.2 and not self.asking else ears.SAME):
             print(f"ears: somebody else ({like:.2f}, {secs:.1f}s)", flush=True)
-            return
+            return self.result(sentence, "another voice", "other", 1.5)
         if self.half is not None and t0 < self.half_until:      # "set the volume to" ... "forty"
-            samples = [*self.half, *[0.0] * (ears.RATE // 6), *samples]
+            samples, text, end = [*self.half, *[0.0] * (ears.RATE // 6), *samples], None, float("inf")
         self.half = None
-        path = c.RUN / "said.wav"
-        ears.save(samples, path)
-        text = voice.transcribe(path)
+        text = text or self.write_down(samples, end, sentence)
         took = time.monotonic() - t0
         if not text or not self.ears.on():
-            return
+            return self.result(sentence, "")
         if self.asking:                              # a question is open: only yes or no counts
             if fast.is_(fast.YES, text) or fast.is_(fast.NO, text):
                 self.answer = fast.is_(fast.YES, text)
                 self.answered.set()
-            return
+            return self.result(sentence, "")
         if fast.is_(fast.SLEEP, text):
             GLib.idle_add(self.sleep)
             return
         if self.busy.locked() and fast.is_(fast.STOP, text):
             self.agent.stop.set()
             self.todo.clear()
-            return
+            return self.result(sentence, "")
         now = time.monotonic()
-        named = fast.NAME.match(text)
-        if named and not fast.plain(fast.NAME.sub("", text)):
-            self.until = now + 8                     # just the name: the next sentence is for zivi
+        named = sentence.named or fast.NAME.match(text)
+        rest = fast.called(text) if named else fast.plain(text)
+        if not rest:
+            self.until = now + 8
             self.sounds.play("heard")
-            GLib.idle_add(self.card, "", "Yes?")
-            GLib.timeout_add(8000, self.rest)
-            return
-        called = now < self.until or named
-        if fast.unfinished(text):
+            return self.result(sentence, "Yes?", "you", 8)
+        called = t0 < self.until or named
+        if fast.unfinished(rest):
             self.half, self.half_until = samples, now + 4
-            return
-        if not called and (ears.in_a_call() or not fast.meant(text, has_window, has_app)):
+            return self.result(sentence, f"{text.rstrip('.')} ...", "you", 4)
+        if not called and (call or not fast.meant(text, has_window, has_app)):
             print(f"ears: not for me ({like:.2f}, {took:.2f}s)", flush=True)
-            return
+            return self.result(sentence, "" if call else f"{text}\n\u201czivi\u201d first, if that was for me", "other", 2.5)
         self.until = 0
         self.asked = now
-        self.sounds.play("heard")
+        if not sentence.named:
+            self.sounds.play("heard")
         print(f"ears: you ({like:.2f}), understood {took:.2f}s after you stopped", flush=True)
-        self.work(fast.NAME.sub("", fast.plain(text)))
+        self.result(sentence, "")
+        self.work(rest)
 
     def push_to_talk(self):
         """Without the listening parts: press to speak, press again to send."""

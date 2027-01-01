@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zivi import actions, agent, ears, engine, fast, screen
+from zivi import actions, agent, ears, engine, fast, screen, voice
 
 
 class Fast(unittest.TestCase):
@@ -273,6 +273,11 @@ class Meant(unittest.TestCase):
         for text in ("close this window", "turn up the volume", "go to workspace 6", "I want to", "turn it on", "mute"):
             self.assertFalse(fast.unfinished(text), text)
 
+    def test_what_follows_the_name(self):
+        for text, want in (("Zivi, open telegram.", "open telegram"), ("Hazy V open the browser", "open the browser"), ("Zivi", ""),
+                           ("Hey ZB.", ""), ("", ""), ("zibby what is the capital of Japan?", "what is the capital of Japan")):
+            self.assertEqual(fast.called(text), want, text)
+
     def test_yes_and_no(self):
         self.assertTrue(fast.is_(fast.YES, "Yes, please."))
         self.assertFalse(fast.is_(fast.YES, "yes but not now"))
@@ -299,6 +304,18 @@ class Voices(unittest.TestCase):
                             ([node("cava", **{"stream.capture.sink": True})], "")):
             with mock.patch.object(ears, "run", return_value=ears.json.dumps(nodes)):
                 self.assertEqual(ears.in_a_call(), want)
+
+
+class Transcribing(unittest.TestCase):
+    def test_a_busy_hex_is_asked_again_and_nothing_is_kept(self):
+        replies = [mock.Mock(returncode=1, stdout="", stderr="hex: Hex is busy with another transcription; try again"),
+                   mock.Mock(returncode=0, stdout="open telegram\n", stderr="")]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(voice.subprocess, "run", side_effect=replies), \
+                mock.patch.object(voice.time, "sleep"):
+            path = Path(d, "said.wav")
+            path.write_bytes(b"x")
+            self.assertEqual(voice.transcribe(path), "open telegram")
+            self.assertFalse(path.exists())
 
 
 class Closing(unittest.TestCase):

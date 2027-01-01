@@ -51,4 +51,8 @@ _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 VAD_MODEL = (_SHERPA + "asr-models/silero_vad.onnx", "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6")
 VOICE_MODEL = (_SHERPA + "speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
                "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b")
+# hears the name on its own; a transcriber often writes nothing for one short word
+NAME_MODEL = (_SHERPA + "kws-models/sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20.tar.bz2",
+              "68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6")
+NAME = DATA / "name"
 VAD, VOICES = (MODELS / m[0].rsplit("/", 1)[1] for m in (VAD_MODEL, VOICE_MODEL))
