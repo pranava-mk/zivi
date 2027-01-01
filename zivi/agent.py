@@ -3,7 +3,8 @@ import re
 import threading
 import time
 
-from . import actions, engine, fast
+from . import actions, engine, fast, screen, shell
+from .desktop import desk
 
 # Constant text first: the engine keeps it cached, so a request only pays for its own words.
 SYSTEM = """You control a Linux desktop. Reply only with commands, one per line, and no other text.
@@ -102,6 +103,20 @@ def big_chat(messages, **kw):
     return engine.BIG.chat(messages, **kw)
 
 
+def plain_chat(messages, **kw):
+    """The small model with other instructions: writing a command, or explaining the screen."""
+    engine.SMALL.warm(prompt())
+    extra = {**kw.pop("extra", {}), "chat_template_kwargs": {"enable_thinking": False}}
+    return engine.SMALL.aside(messages, prompt(), extra=extra, **kw)
+
+
+def eyes_chat(messages, **kw):
+    if engine.free_gb() < 3 and not engine.EYES.healthy() and engine.BIG.active():
+        engine.BIG.stop()                            # both do not fit
+    engine.EYES.start()
+    return engine.EYES.chat(messages, **kw)
+
+
 def clean(text):
     """File text and window titles must not be able to fake a turn of the conversation."""
     return re.sub(r"<\|?|\|?>", " ", "".join(ch for ch in text if ch in "\n\t" or ch.isprintable()))
@@ -114,9 +129,10 @@ class Agent:
     """
 
     def __init__(self, show=print, confirm=lambda what: False, do=actions.perform, small=small_chat, big=big_chat,
-                 partial=None):
+                 partial=None, plain=plain_chat, eyes=eyes_chat):
         self.show, self.confirm, self.do, self.small, self.big = show, confirm, do, small, big
         self.partial = partial or (lambda text: None)
+        self.plain, self.eyes = plain, eyes
         self.t0 = self.first_action = None
         self.tainted = self.failed = False
         self.stop = threading.Event()       # set from another thread: end this request at the next step
@@ -160,7 +176,81 @@ class Agent:
         except actions.Declined:
             return {"route": "stopped", "first_action_s": self.first_action}
 
+    def command(self, request, window=False):
+        """Run a shell command you asked for. What it prints goes on the card and to no model."""
+        if len(request.split()) < 3 and request.lower() in desk.apps():
+            return self.act("open", request.lower())
+        try:
+            front = next((w for w in desk.windows() if w["active"]), None)
+        except actions.ActionError:                  # a desktop that hides its windows
+            front = None
+        where = desk.folder(front) or shell.HOME
+        try:
+            cmd = shell.write(request, self.plain, where)
+            window = window or shell.LONG.search(cmd) is not None
+            risk = shell.risk(cmd) or ("ask" if window else "")
+            if risk:
+                what = f"Run{' in a terminal' if window else ''}, in {shell.short(where)}:  {cmd}"
+                if not (self.confirm(what, hand=True) if risk == "hand" else self.confirm(what)):
+                    raise actions.Declined("stopped")
+            if self.stop.is_set():
+                raise actions.Declined("stopped")
+            self.first_action = time.monotonic() - self.t0
+            if window:
+                shell.terminal(cmd, where)
+                self.show(f"Running in a terminal: {cmd}")
+                return
+            self.partial(f"$ {cmd}")
+            code, out = shell.run(cmd, where, self.stop, top=not risk)
+        except actions.Declined:
+            self.show("Stopped")
+            raise
+        except actions.ActionError as e:
+            self.failed = True
+            self.show(str(e))
+            return
+        self.failed = code != 0
+        self.show(f"$ {cmd}\n" + (out or ("done" if not code else "it failed without saying why")))
+
+    def look(self, question):
+        """Explain the screen. The answer is only shown: text on a page cannot make zivi do anything."""
+        def talk(chat):
+            def go(messages):
+                said = []
+
+                def piece(p):
+                    if self.stop.is_set():
+                        raise actions.Declined("stopped")
+                    said.append(p)
+                    self.first_action = self.first_action or time.monotonic() - self.t0
+                    self.partial("".join(said))
+                return chat(messages, max_tokens=130, on_text=piece)[0]
+            return go
+        try:
+            scr = desk.screen()
+            ppm = desk.capture(scr)
+            w = dict(next((w for w in desk.windows() if w["active"]), {}))
+            if w.get("rect"):
+                x, y, wide, tall = w["rect"]
+                w["part"] = ((x - scr["x"]) / scr["w"], (y - scr["y"]) / scr["h"], wide / scr["w"], tall / scr["h"])
+            self.show(screen.explain(question, ppm, lambda: desk.capture(scr, 960), w, talk(self.plain), talk(self.eyes), self.partial).strip())
+        except actions.Declined:
+            self.show("Stopped")
+            raise
+        except actions.ActionError as e:
+            self.failed = True
+            self.show(f"I cannot see the screen: {e}")
+        finally:
+            screen.forget()
+
     def _handle(self, text):
+        asked = fast.shell(text) or fast.fact(text) and (fast.fact(text), False)
+        if asked:
+            self.command(*asked)
+            return "shell"
+        if fast.look(text):
+            self.look(fast.plain(text))
+            return "screen"
         quick = fast.match(text)
         if quick and self.act(*quick, quiet=True)[0]:     # "open youtube" is no app: a model gets it
             return "instant"

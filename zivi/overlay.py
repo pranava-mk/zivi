@@ -32,6 +32,7 @@ window {{ background: transparent; }}
 .heard, .wave.you, .live.you {{ color: {accent}; }}
 .wave, .live {{ transition: opacity 180ms; }}
 .wave.other, .live.other {{ opacity: .45; }}
+.code {{ font-family: monospace; font-size: 13px; }}
 .hint {{ opacity: .65; font-size: 12px; }}
 """
 
@@ -91,7 +92,7 @@ class Overlay:
         self.answer = self.hide_id = self.rec_id = None
         self.answered = threading.Event()
         self.lines, self.todo = [], deque()
-        self.asking = False
+        self.asking = self.by_hand = False
         self.ears = self.voice = self.learning = self.now = None
         self.live_id = None
         self.half, self.half_until, self.until, self.asked = None, 0, 0, 0      # an unfinished sentence
@@ -153,7 +154,10 @@ class Overlay:
     def card(self, heard="", body="", hint="", hide=False):
         self.css.load_from_string(theme())
         for label, text in ((self.heard, heard), (self.body, body), (self.hint, hint)):
-            write(label, text, 60)
+            code = label is self.body and text.startswith("$ ")      # output of a command: its columns have to line up
+            label.set_max_width_chars(92 if code else 60)
+            label.set_css_classes(["code"] if code else [k for k in label.get_css_classes() if k != "code"])
+            write(label, text, 92 if code else 60)
         if self.hide_id:
             GLib.source_remove(self.hide_id)
             self.hide_id = None
@@ -161,7 +165,7 @@ class Overlay:
         self.win.set_default_size(1, 1)              # shrink back to what is shown now
         self.win.set_visible(True)
         if hide:
-            self.hide_id = GLib.timeout_add(HIDE_MS, self.hide)
+            self.hide_id = GLib.timeout_add(min(max(HIDE_MS, 70 * len(body)), 30000), self.hide)     # time to read it
 
     def hide(self):
         self.hide_id = None
@@ -175,8 +179,9 @@ class Overlay:
         self.card(self.heard.get_text(), "\n".join(self.lines[-6:]), hide=not self.busy.locked())
 
     # confirmation: the agent thread waits here while the card asks
-    def confirm(self, what):
-        self.answer = False
+    def confirm(self, what, hand=False):
+        """hand: too serious for a spoken yes, it takes the Y key."""
+        self.answer, self.by_hand = False, hand
         self.answered.clear()
         self.asking = True
         self.sounds.play("ask")
@@ -189,7 +194,8 @@ class Overlay:
 
     def ask(self, what):
         Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.EXCLUSIVE)
-        self.card(self.heard.get_text(), what, "Say yes or no, or press Y or N" if self.ears and self.ears.on() else "Y to do it, N to stop")
+        spoken = self.ears and self.ears.on() and not self.by_hand
+        self.card(self.heard.get_text(), what, "Say yes or no, or press Y or N" if spoken else "Press Y to do it, N to stop")
 
     def release(self):
         Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
@@ -395,6 +401,8 @@ class Overlay:
         if not text or not self.ears.on():
             return self.result(sentence, "")
         if self.asking:                              # a question is open: only yes or no counts
+            if self.by_hand and fast.is_(fast.YES, text):
+                return self.result(sentence, "This one needs the Y key", "you", 6)
             if fast.is_(fast.YES, text) or fast.is_(fast.NO, text):
                 self.answer = fast.is_(fast.YES, text)
                 self.answered.set()

@@ -28,6 +28,8 @@ aloud so it learns your voice (`zivi voice` does that again). After that:
 - Somebody else talking, a video or a bag landing on the desk does nothing. It compares each sentence with your voice first.
 - When it ignores a sentence, the card says why: another voice, or you left out its name.
 - It acts on things that sound like a request, such as "close telegram". For questions, say its name: "zivi, what is 12 plus 30".
+- "What's on my screen", "what does this error mean" or "zivi, explain this" gets a short answer about what you are looking at.
+- "Run git status" runs a command. In a terminal window it uses the folder that terminal is in. You can also describe it: "run a command to show the biggest folders in downloads".
 - While another app uses the microphone, such as a call, it only answers to its name.
 - Soft tones tell you what it is doing: listening, heard you, still thinking, done, needs a yes or no, failed. `ZIVI_SOUND=0` turns them off.
 - It turns itself off after 30 minutes without a request.
@@ -46,6 +48,9 @@ each token only needs 8 of the 128 experts in a layer, so zivi keeps the busy on
 
 To click something, zivi takes a screenshot in memory and looks for the words with Tesseract. If the thing has no words on it,
 such as a gear, Qwen3-VL 2B looks at the picture.
+
+To explain the screen, zivi reads the words on it and gives them to Gemma. That takes about 5 seconds. Charts and pictures go to Qwen3-VL and take 15 to 20.
+Plain commands such as "git status" run as you said them. When you describe one, Gemma writes it in about 2 seconds.
 
 ## What it got right, and what it didn't
 
@@ -74,7 +79,11 @@ It also needs systemd and an x86_64 processor.
 
 ## What it will not do behind your back
 
-It has a fixed list of actions and no shell. Typing and pressing keys ask first. So does clicking something
+Shell commands come only from your own words, never from a file, a page or a model's idea. Commands that only look, such as `ls` or `git status`, run at once.
+Everything else is shown first, exactly as it will run, and waits for your yes. Deleting, `sudo`, `git push` and the like need the Y key,
+because a voice can be recorded. Anything long or interactive opens in a terminal. What a command prints goes to no model.
+
+For everything else it has a fixed list of actions. Typing and pressing keys ask first. So does clicking something
 that says Send, Buy, Delete or the like. Once zivi has read a file or a window title, everything but opening an app and closing a window asks,
 because that text could be trying to give it orders.
 

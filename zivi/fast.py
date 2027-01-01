@@ -1,5 +1,8 @@
 """Instant commands: plain requests that need no model. Returns None when unsure."""
 import re
+import shutil
+
+from .shell import FACTS, symbols
 
 NUM = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
 RULES = [
@@ -20,7 +23,9 @@ RULES = [
     (r"double[ -]?click(?: on)? (?P<a>.{2,60})", "doubleclick"),
     (r"right[ -]?click(?: on)? (?P<a>.{2,60})", "rightclick"),
     (r"scroll (?P<a>up|down)(?: a bit| a little)?", "scroll"),
-    (r"(?:close|quit|exit) (?:this|this window|this app|the window|it)(?P<a>)", "close"),
+    (r"(?:close|quit|exit) (?:it|this|that|(?:(?:this|that|the|my|current|the current|this current) )?(?:window|app))(?P<a>)", "close"),
+    (r"close (?:(?:this|that|the|my|current|the current) )?(?P<a>tab)", "close"),
+    (r"close (?:all|all (?:of )?(?:the |my |these )?(?:windows|apps)|everything|every window)(?P<all>)", "close"),
     (r"(?:close|quit|exit) (?:the |my )?(?P<a>(?!this\b|that\b|all\b|every)[\w .+-]{2,40}?)(?: app| window)?", "close"),
 ]
 RULES = [(re.compile(p), v) for p, v in RULES]
@@ -48,6 +53,42 @@ REQUEST = re.compile(r"(double |right )?(click|tap)\b|scroll (up|down)|type |rem
                      r"(go|switch|move|send|take) (to |this |the |it |that |my )*(window |tab )?(to )?(the )?(next |previous )?(workspace|window|tab)\b", re.I)
 
 
+_IN_TERMINAL = r"(?: in (?:a|the|my)(?: new)? terminal)"
+RUN = re.compile(r"(?P<t>open (?:a |the |my )?(?:new )?terminal and (?:then )?)?(?:run|execute) "
+                 r"(?:(?:(?:the|a|this) )?(?:shell |terminal |bash )?command (?:to |that |for |called |which )?)?(?P<a>.+?)(?P<u>" + _IN_TERMINAL + ")?", re.I)
+# names of programs that are also everyday words: "run more tests"
+WORDS = set("a an the it this that some more time test watch look last script kill who which man less split join cut sort find yes top see "
+            "at by on to for into out away".split())
+DOING = set("show list delete remove create count update upgrade install uninstall rename copy move print display start".split())
+_THING = (r"(screen|page|window|article|e-?mail|error|code|message|chart|graph|diagram|image|picture|photo|website|tab|dialog|popup|notification|"
+          r"document|output|text|table|screenshot)")
+LOOK = re.compile(r"(what|which|who|is|are|does|do|how|why|where|can you see|tell me|explain|describe|summari[sz]e|read|look|check)\b.*\b(on|at) (my|the|this) screen( .*)?"
+                  r"|what (am i|are we) looking at( .*)?|what (do|can) you see( .*)?"
+                  rf"|(explain|describe|summari[sz]e)( to me)?( what'?s (on|in))? ((my|this|the|that) )?{_THING}( .*)?|(explain|describe|summari[sz]e) (this|that|it)( to me| for me)?"
+                  rf"|(read|look at) (this|my screen|the screen)( {_THING})?( .*)?"
+                  rf"|what(('?s| is| does)) (this|that|the) ({_THING}( .*)?|mean|say|do|saying|about)|what('?s| is) (this|that)"
+                  rf"|(why|how) .*\b(this|that) (error|message|dialog|popup)( .*)?", re.I)
+PLAINLY = re.compile(rf"\bscreen\b|looking at|^(explain|describe|summari[sz]e) this {_THING}|^what does this (error|message)", re.I)
+
+
+def shell(text):
+    """(what to run, in a terminal window?) when you ask for a command, else None."""
+    t = re.sub(r" (please|for me)$", "", POLITE.sub("", NAME.sub("", plain(text))), flags=re.I)
+    m = RUN.fullmatch(t)
+    return (symbols(m["a"].strip()), bool(m["t"] or m["u"])) if m else None
+
+
+def look(text):
+    """A question about what is on the screen."""
+    t = POLITE.sub("", NAME.sub("", plain(text)))
+    return LOOK.fullmatch(t) is not None and not re.search(r"\b(and|then)( then)? (open|close|click|type|press|go|set|turn|scroll)\b", t, re.I)
+
+
+def fact(text):
+    t = POLITE.sub("", NAME.sub("", plain(text))).lower()
+    return t if any(p.fullmatch(t) for p, _ in FACTS) else None
+
+
 def plain(text):
     return re.sub(r"\s+", " ", text).strip(" .!?,")
 
@@ -64,7 +105,7 @@ def called(text):
     ws = t.split()
     for skip in range(min(4, len(ws))):
         rest = POLITE.sub("", " ".join(ws[skip:]).strip(" ,.!?"))
-        if rest and (match(rest) or REQUEST.match(rest)):
+        if rest and (match(rest) or REQUEST.match(rest) or look(rest) or fact(rest) or shell(rest)):
             return rest
     return "" if len(ws) < 3 else t
 
@@ -80,6 +121,14 @@ def meant(text, has_window=lambda name: True, has_app=lambda name: True):
     if NAME.match(t):
         return True
     t = POLITE.sub("", t)
+    if look(t):
+        return PLAINLY.search(t) is not None
+    if fact(t):
+        return True
+    command = shell(t)
+    if command:                     # "run git status", not "run it by the team"
+        word = command[0].split()[0].lower()
+        return "command" in t.lower() or command[1] or word not in WORDS and (word in DOING and len(command[0].split()) > 1 or shutil.which(word) is not None or has_app(command[0].lower()))
     first = re.split(r",? (?:and|then) |, ", t)[0]
     quick = match(t) or match(first)
     if quick:
@@ -88,7 +137,7 @@ def meant(text, has_window=lambda name: True, has_app=lambda name: True):
             return has_app(arg) or "." in arg or not re.search(r"(open|launch|start) (the|a|my|this|that|question) ", first) and len(arg.split()) < 3
         if verb == "web":
             return re.match(r"search (for|the web)|google .{4,}|look up (?!when|if|at)", first) is not None
-        return verb not in ("focus", "close") or not arg or has_window(arg)
+        return verb not in ("focus", "close") or arg in ("", "tab", "everything") or has_window(arg)
     return REQUEST.match(t) is not None
 
 
@@ -103,7 +152,7 @@ def match(text):
         if not m:
             continue
         g = m.groupdict()
-        arg = (g.get("a") or g.get("b") or "").strip()
+        arg = "everything" if "all" in g else (g.get("a") or g.get("b") or "").strip()
         # "click on save": the "on" belongs to the command, so only what follows it is checked
         if not (SECOND if verb == "web" else JOIN).search(arg if "click" in verb else t):
             return verb, arg

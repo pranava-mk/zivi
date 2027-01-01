@@ -77,6 +77,45 @@ def same(a, b):
     return a == b or min(len(a), len(b)) >= 5 and SequenceMatcher(None, a, b).ratio() >= 0.85
 
 
+PICTURE = re.compile(r"\b(chart|graph|diagram|image|picture|photo|icon|logo|drawing|plot|map|look like|colou?r)\b", re.I)
+ASK = ("Answer the user's question about their screen in at most three short, plain sentences. Say what app or page it is and what matters on it, "
+       "such as an error or something that needs them. Use only what is there, and do not guess. No lists and no markdown.")
+
+
+def reading(ppm, rect=None, skip=""):
+    """(text of the window in use, text of the rest), line by line. rect is that window as fractions of the screen."""
+    width, height, _ = pixels(ppm)
+    parts = {True: {}, False: {}}
+    for text, line, x0, y0, x1, y1 in words(ppm):
+        x, y = (x0 + x1) / 2 / width, (y0 + y1) / 2 / height
+        mine = not rect or rect[0] <= x <= rect[0] + rect[2] and rect[1] <= y <= rect[1] + rect[3]
+        parts[mine].setdefault(line, []).append(text)
+
+    def lines(rows):
+        said = norm(skip)
+        out = (" ".join(r) for r in rows.values())
+        return "\n".join(t for t in out if len(norm(t)) > 1 and not (said and SequenceMatcher(None, norm(t), said).ratio() > 0.7))    # zivi's own card
+    return lines(parts[True]), lines(parts[False])
+
+
+def explain(question, ppm, small_png, window, small, eyes, notice=lambda text: None):
+    """Answer a question about the screen. The words on it go to the small model, pictures go to the vision model."""
+    here, rest = reading(ppm, window.get("part"), question)
+    if not PICTURE.search(question) and len(norm(here)) + len(norm(rest)) >= 120:
+        for room in (2600, 1100):                     # code and other alphabets take more tokens
+            seen = (f"Window in use: {window.get('app', '')}, titled {window.get('title', '')[:80]}\nText in it:\n{here[:room]}"
+                    + (f"\n\nText elsewhere on the screen:\n{rest[:max(room - len(here), 300)]}" if rest else ""))
+            try:
+                return small([{"role": "system", "content": ASK}, {"role": "user", "content": f"{seen}\n\nQuestion: {question}"}])
+            except RuntimeError:
+                if room == 1100:
+                    raise
+    notice("Looking at the picture, this takes about 20 seconds")
+    image = "data:image/png;base64," + base64.b64encode(small_png()).decode()
+    return eyes([{"role": "user", "content": [{"type": "image_url", "image_url": {"url": image}},
+                                              {"type": "text", "text": f"{ASK}\n\nQuestion: {question}"}]}])
+
+
 def places(found, wanted):
     """Centres of every run of words on one line that spells the label."""
     hits = []

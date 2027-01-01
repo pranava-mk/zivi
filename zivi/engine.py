@@ -113,6 +113,17 @@ class Engine:
                 self.chat([*prompt, {"role": "user", "content": "hi"}], max_tokens=1)
                 self.slot("save", str(prompt))
 
+    def aside(self, messages, tag, **kw):
+        """A chat with other instructions. Afterwards the usual ones are back in the cache, so the next request stays fast."""
+        with self.warming:
+            try:
+                return self.chat(messages, **kw)
+            finally:
+                try:
+                    self.slot("restore", str(tag))
+                except (OSError, http.client.HTTPException):
+                    pass
+
     def chat(self, messages, max_tokens=200, on_text=None, extra=None):
         """Stream one reply. Returns (text, stats); on_text gets each piece as it arrives."""
         body = {"messages": messages, "stream": True, "temperature": 0, "max_tokens": max_tokens,

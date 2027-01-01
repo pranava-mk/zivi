@@ -1,4 +1,4 @@
-"""What zivi can do on the desktop. A fixed list of verbs: there is no shell verb."""
+"""What zivi can do on the desktop. A fixed list of verbs. None of them is a shell: see shell.py, which only takes your own words."""
 import os
 import re
 import time
@@ -135,6 +135,11 @@ def window(wid):
 
 def close(arg, confirm=None):
     """Save what is unsaved, then close. Asks only when closing would end something that cannot be saved."""
+    arg = re.sub(r"^(?:(?:this|that|the|my|current|the current) )?(?:window|app)$", "", arg.strip(), flags=re.I)
+    if arg == "everything":
+        return close_all(confirm)
+    if arg == "tab":
+        return close_tab()
     w = find_window(arg, titles=False) if arg else next((w for w in desk.windows() if w["active"]), None)
     if not w and arg:
         w = find_window(arg)
@@ -142,6 +147,10 @@ def close(arg, confirm=None):
             raise Declined("stopped")
     if not w:
         raise ActionError("no window to close")
+    return close_window(w, confirm)
+
+
+def close_window(w, confirm):
     name, saved = w["app"].split(".")[-1], False
     job = desk.running(w)
     if job and not (confirm and confirm(f"close {name}? {job} is still running in it")):
@@ -155,6 +164,34 @@ def close(arg, confirm=None):
     if not until(lambda: not window(w["id"]), 1.2):
         saved = answer(w, name) or saved
     return f"saved and closed {name}" if saved else f"closed {name}"
+
+
+def close_tab():
+    w = next((w for w in desk.windows() if w["active"]), None)
+    if not w or not re.search(f"{KINDS['browser']}|{KINDS['files']}", w["app"], re.I):
+        raise ActionError("closing a tab works in a browser or the file manager")
+    desk.press(["ctrl"], "w")
+    return "closed the tab"
+
+
+def close_all(confirm):
+    """Every window on this workspace, one after the other, each with the same care."""
+    ws = desk.windows()
+    here = next((w["workspace"] for w in ws if w["active"]), None)
+    ws = [w for w in ws if w["workspace"] == here]
+    if not ws:
+        raise ActionError("no window to close")
+    if len(ws) > 1 and not (confirm and confirm(f"close all {len(ws)} windows on workspace {here}? Unsaved work is saved first")):
+        raise Declined("stopped")
+    left = []
+    for w in ws:
+        try:
+            close_window(w, confirm)
+        except ActionError as e:
+            left.append(str(e) if isinstance(e, LeftOpen) else f"{w['app'].split('.')[-1]} stayed open")
+    if left:
+        raise LeftOpen(f"closed {len(ws) - len(left)} of {len(ws)}. " + ". ".join(left))
+    return f"closed {len(ws)} windows" if len(ws) > 1 else "closed 1 window"
 
 
 def save_first(w):

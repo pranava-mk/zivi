@@ -41,7 +41,7 @@ def send(msg):
     raise SystemExit("zivi did not start. See: journalctl --user -u zivi")
 
 
-def confirm(what):
+def confirm(what, hand=False):
     return input(f"{what}  [y/N] ").strip().lower() == "y"
 
 

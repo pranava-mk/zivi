@@ -1,7 +1,7 @@
 """Linux. Windows are controlled through Hyprland, Sway or X11, whichever is running.
 
 GNOME and KDE on Wayland do not let other programs control windows, so those verbs say so there.
-A window is {"id", "app", "title", "workspace", "active", "pid"}.
+A window is {"id", "app", "title", "workspace", "active", "pid"}, and "rect" (x, y, width, height) on Hyprland and Sway.
 """
 import json
 import os
@@ -66,7 +66,8 @@ def _sway_windows(node, workspace=""):
     if node.get("pid") and node.get("type") in ("con", "floating_con"):
         app = node.get("app_id") or (node.get("window_properties") or {}).get("class") or ""
         yield {"id": str(node["id"]), "app": app, "title": node.get("name") or "", "workspace": workspace,
-               "active": bool(node.get("focused")), "pid": node["pid"]}
+               "active": bool(node.get("focused")), "pid": node["pid"],
+               "rect": tuple(node["rect"][k] for k in ("x", "y", "width", "height"))}
     for child in node.get("nodes", []) + node.get("floating_nodes", []):
         yield from _sway_windows(child, workspace)
 
@@ -81,7 +82,8 @@ def windows():
     if s == "hyprland":
         active = json.loads(run("hyprctl", "activewindow", "-j") or "{}").get("address")
         return [{"id": w["address"], "app": w["class"], "title": w["title"], "workspace": w["workspace"]["name"],
-                 "active": w["address"] == active, "pid": w["pid"]} for w in json.loads(run("hyprctl", "clients", "-j") or "[]")]
+                 "active": w["address"] == active, "pid": w["pid"], "rect": (*w["at"], *w["size"])}
+                for w in json.loads(run("hyprctl", "clients", "-j") or "[]")]
     if s == "sway":
         return list(_sway_windows(json.loads(run("swaymsg", "-r", "-t", "get_tree"))))
     if s == "x11":
@@ -150,6 +152,22 @@ def running(w):
             if busy not in SHELLS | HARMLESS:
                 return busy
     return ""
+
+
+def folder(w):
+    """Where the shell in a terminal window is, or None."""
+    if not w or not TERMINALS.search(w["app"]) or not w.get("pid"):
+        return None
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                name, parent, *_ = _stat(p.name)
+                if parent == w["pid"] and name in SHELLS:
+                    here = (p / "cwd").resolve(strict=True)
+                    return here if here.is_dir() else None
+            except (OSError, ValueError, IndexError):
+                continue
+    return None
 
 
 def workspace(n):
