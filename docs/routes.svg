@@ -15,4 +15,4 @@
 <rect class="r" x="560" y="322" width="299" height="34"/><text class="i n" x="871" y="349">2.3 s</text>
 <text class="i q" x="48" y="430">why is the sky blue</text><text class="m s" x="48" y="456">Qwen3 30B, read off the SSD as it thinks</text>
 <rect class="r" x="560" y="408" width="520" height="34"/><text class="i n" x="1092" y="435">4 s</text>
-<line class="l" x1="560" x2="560" y1="132" y2="490"/><text class="m s" x="48" y="540">Warm models on an i5-1135G7 with 16 GB RAM and no graphics card.</text></svg>
+<line class="l" x1="560" x2="560" y1="132" y2="490"/><text class="m s" x="48" y="546">Typical times for each kind of request, models already loaded. i5-1135G7, 16 GB RAM, no graphics card.</text></svg>

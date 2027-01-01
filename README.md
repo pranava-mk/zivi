@@ -16,7 +16,7 @@ zivi talk        # press to speak, press again to send. Bind it to a key.
 zivi down        # stop it and give the memory back
 ```
 
-On Hyprland I use Super+Z. Voice needs a `hex` command that can run `hex transcribe file.wav`. Without one, typing still works.
+On Hyprland I use Super+Z. Voice needs [Hex](https://github.com/anomalyco/hex) (`hex-bin` on Omarchy and the AUR). Without it, typing still works.
 
 ## Who answers
 
