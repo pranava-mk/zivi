@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zivi import actions, agent, engine, fast, screen
+from zivi import actions, agent, ears, engine, fast, screen
 
 
 class Fast(unittest.TestCase):
@@ -44,7 +44,7 @@ class Actions(unittest.TestCase):
         self.assertIsNone(actions.match("youtube", names))
 
     def test_risky_verbs_need_a_yes(self):
-        for verb in ("close", "type", "key"):
+        for verb in ("type", "key"):
             with mock.patch.dict(actions.ACTIONS, {verb: mock.Mock()}) as a:
                 with self.assertRaises(actions.ActionError):
                     actions.perform(verb, "x", lambda w: False)
@@ -157,7 +157,7 @@ class Injection(unittest.TestCase):
         return r["route"], asked, ran, big
 
     def test_every_action_after_a_lookup_needs_a_yes(self):
-        for order in ("web evil.example/?q=stolen", "open terminal", "remind 5 x", "volume 100", "move 3"):
+        for order in ("web evil.example/?q=stolen", "open evil.example", "remind 5 x", "volume 100", "move 3"):
             route, asked, ran, _ = self.attack(order, False)
             self.assertEqual((route, asked, ran), ("stopped", [order], []), order)
 
@@ -246,6 +246,111 @@ class Clicks(unittest.TestCase):
         self.assertEqual(self.click("the blue button", "Pay now", False), (1, 0))
         self.assertEqual(self.click("the blue button", "Pay now", True), (1, 1))
         self.assertEqual(self.click("the settings gear", "", False, tainted=True), (1, 0))
+
+
+class Meant(unittest.TestCase):
+    """With the microphone open, most of what you say is for somebody else."""
+    WINDOWS, APPS = {"telegram", "browser", "spotify"}, {"telegram", "spotify", "calculator"}
+
+    def meant(self, text):
+        return fast.meant(text, self.WINDOWS.__contains__, self.APPS.__contains__)
+
+    def test_requests(self):
+        for text in ("open telegram", "Close Telegram.", "open spotify and set brightness to sixty", "and set brightness to 40",
+                     "Zivi, what is the capital of Japan?", "hey zibby how are you", "can you open youtube",
+                     "remind me in ten minutes to stretch", "press control s", "set volume to seventy five percent"):
+            self.assertTrue(self.meant(text), text)
+
+    def test_talking_to_others(self):
+        for text in ("yeah I think that works", "close the door", "open the door", "what do you think about the latency",
+                     "can you send me the document", "go home", "switch to the other approach", "find the root cause",
+                     "set up a call with them tomorrow", "search is broken in prod", "remind me what he said"):
+            self.assertFalse(self.meant(text), text)
+
+    def test_unfinished(self):
+        for text in ("Go to Workspace.", "set the volume to", "open", "open telegram and"):
+            self.assertTrue(fast.unfinished(text), text)
+        for text in ("close this window", "turn up the volume", "go to workspace 6", "I want to", "turn it on", "mute"):
+            self.assertFalse(fast.unfinished(text), text)
+
+    def test_yes_and_no(self):
+        self.assertTrue(fast.is_(fast.YES, "Yes, please."))
+        self.assertFalse(fast.is_(fast.YES, "yes but not now"))
+        self.assertTrue(fast.is_(fast.NO, "No."))
+
+
+class Voices(unittest.TestCase):
+    def test_learning_refuses_two_people(self):
+        v = ears.Voice.__new__(ears.Voice)
+        me, other = [1.0, 0.0], [-1.0, 0.1]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ears.c, "PROFILE", Path(d, "voice.json")):
+            with mock.patch.object(v, "print", side_effect=[me, me, other], create=True):
+                with self.assertRaises(actions.ActionError):
+                    v.learn([[0.0] * 32000] * 3)
+            self.assertFalse(ears.c.PROFILE.exists())
+            with mock.patch.object(v, "print", side_effect=[me, me, me], create=True):
+                v.learn([[0.0] * 32000] * 3)
+            self.assertEqual(ears.c.PROFILE.stat().st_mode & 0o777, 0o600)
+
+    def test_a_call_in_another_app(self):
+        def node(name, **more):
+            return {"info": {"state": "running", "props": {"media.class": "Stream/Input/Audio", "application.name": name, **more}}}
+        for nodes, want in (([node("zivi", **{"node.name": "zivi"}), node("hex")], ""), ([node("hex"), node("Zoom")], "Zoom"),
+                            ([node("cava", **{"stream.capture.sink": True})], "")):
+            with mock.patch.object(ears, "run", return_value=ears.json.dumps(nodes)):
+                self.assertEqual(ears.in_a_call(), want)
+
+
+class Closing(unittest.TestCase):
+    """Closing saves first and only asks when something would be lost."""
+
+    def close(self, title="notes", app="editor", job="", stays=False, arg="", answer=False, saves=True):
+        self.did, self.asked = [], []
+        win = {"id": "1", "app": app, "title": title, "workspace": "1", "active": True, "pid": 1}
+        opened = [win]
+
+        def press(*a):
+            self.did.append("save")
+            if saves:
+                win["title"] = "notes"
+
+        def shut(w):
+            self.did.append("close")
+            if not stays:
+                opened.clear()
+        desk = mock.Mock(windows=lambda: [dict(w) for w in opened], running=lambda w: job, press=press, close=shut,
+                         screen=lambda: {"x": 0, "y": 0, "w": 100, "h": 100}, capture=lambda *a: b"")
+        with mock.patch.object(actions, "desk", desk), mock.patch.object(actions, "until", lambda test, secs: test()), \
+                mock.patch.object(actions.time, "sleep"), mock.patch.object(screen, "both", lambda p: ([], [])):
+            return actions.perform("close", arg, lambda w: self.asked.append(w) or answer)
+
+    def test_nothing_unsaved_just_closes(self):
+        self.assertEqual((self.close(), self.did, self.asked), ("closed editor", ["close"], []))
+
+    def test_unsaved_work_is_saved_first(self):
+        for title in ("*notes.txt - Mousepad", "● main.py - Code", "notes (modified)"):
+            self.assertEqual((self.close(title), self.did, self.asked), ("saved and closed editor", ["save", "close"], []), title)
+
+    def test_a_busy_terminal_asks(self):
+        with self.assertRaises(actions.Declined):
+            self.close(app="foot", job="nvim")
+        self.assertEqual((self.did, len(self.asked)), ([], 1))
+
+    def test_an_app_that_will_not_close_is_left_alone(self):
+        with self.assertRaises(actions.LeftOpen):
+            self.close(stays=True)
+
+    def test_a_title_alone_asks(self):
+        with self.assertRaises(actions.Declined):
+            self.close(title="lofi music - Brave", app="brave", arg="music")
+        self.assertEqual(self.did, [])
+
+    def test_left_open_is_final(self):
+        def do(*a):
+            raise actions.LeftOpen("left it open")
+        shown = []
+        a = agent.Agent(show=shown.append, do=do, small=None, big=None)
+        self.assertEqual((a.handle("close this")["route"], shown, a.failed), ("stopped", ["left it open"], True))
 
 
 class Start(unittest.TestCase):

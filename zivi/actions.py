@@ -11,7 +11,7 @@ from .desktop import desk
 from .desktop.base import ActionError
 
 HOME = Path.home()
-NEEDS_OK = {"close", "type", "key"}      # can lose work or send something
+NEEDS_OK = {"type", "key"}      # can send something or lose work
 # read() also refuses anything under a hidden file or folder: .ssh, .config, .env, browser profiles, shell history
 SECRET = re.compile(r"keyring|password|passwd|secret|credential|token|wallet|private.?key|id_(rsa|dsa|ecdsa|ed25519)"
                     r"|\.(pem|key|kdbx?|p12|pfx)$", re.I)
@@ -19,6 +19,10 @@ SECRET = re.compile(r"keyring|password|passwd|secret|credential|token|wallet|pri
 
 class Declined(ActionError):
     """The user said no. The whole request ends there."""
+
+
+class LeftOpen(Declined):
+    """Closing would lose work. Nobody tries again on their own, the user decides."""
 
 
 ALIASES = {"browser": "browser", "terminal": "terminal", "files": "files", "file manager": "files", "editor": "editor"}
@@ -37,12 +41,25 @@ def match(name, names):
     return close[0] if close else None
 
 
-def find_window(name):
-    name = name.lower().strip()
-    ws = desk.windows()
-    for field in ("app", "title"):
+# what people call an app, when its window goes by another name
+KINDS = {"terminal": r"foot|ghostty|kitty|alacritty|wezterm|konsole|ptyxis|xterm|terminal",
+         "browser": r"browser|brave|chrom|firefox|zen|librewolf|vivaldi",
+         "files": r"nautilus|dolphin|thunar|nemo|pcmanfm", "editor": r"editor|code|zed|gedit|kate|mousepad|sublime"}
+KINDS["file manager"] = KINDS["files"]
+
+
+def find_window(name, titles=True):
+    """The window in use first, then by app, then by title."""
+    name = re.sub(r"^(the|my) | (app|window)$", "", name.lower().strip())
+    ws = sorted(desk.windows(), key=lambda w: not w["active"])
+    tests = [lambda w: name in w["app"].lower()]
+    if name in KINDS:
+        tests.append(lambda w: re.search(KINDS[name], w["app"], re.I))
+    if titles:
+        tests.append(lambda w: name in w["title"].lower())
+    for test in tests:
         for w in ws:
-            if name and name in w[field].lower():
+            if name and test(w):
                 return w
     return None
 
@@ -98,12 +115,81 @@ def move(arg):
     return f"moved window to {n}"
 
 
-def close(arg):
-    w = find_window(arg) if arg else next((w for w in desk.windows() if w["active"]), None)
+# how editors mark a file with changes: "* notes.txt", "notes.txt (modified)"
+UNSAVED = re.compile(r"^\s*[●•*]|[●•*]\s*$|\*\s+[-–—]|\((modified|unsaved)\)|\bunsaved\b", re.I)
+ASKS = re.compile(r"\b(unsaved|discard|(don.?t|without) sav\w+|save (your |the )?(changes|document|file)|save\b.{0,80}\bbefore clos)", re.I | re.S)
+
+
+def until(test, secs):
+    end = time.monotonic() + secs
+    while not test():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def window(wid):
+    return next((w for w in desk.windows() if w["id"] == wid), None)
+
+
+def close(arg, confirm=None):
+    """Save what is unsaved, then close. Asks only when closing would end something that cannot be saved."""
+    w = find_window(arg, titles=False) if arg else next((w for w in desk.windows() if w["active"]), None)
+    if not w and arg:
+        w = find_window(arg)
+        if w and not (confirm and confirm(f"close {w['app']}: {w['title'][:60]}")):       # a title is a weaker hint
+            raise Declined("stopped")
     if not w:
         raise ActionError("no window to close")
+    name, saved = w["app"].split(".")[-1], False
+    job = desk.running(w)
+    if job and not (confirm and confirm(f"close {name}? {job} is still running in it")):
+        raise Declined("stopped")
+    others = {x["id"] for x in desk.windows()}
+    if not job and UNSAVED.search(w["title"]):
+        saved = save_first(w)
+        if any(x["id"] not in others for x in desk.windows()):
+            raise LeftOpen(f"{name} has new work that needs a file name, so I left it open")
     desk.close(w)
-    return f"closed {w['app']}"
+    if not until(lambda: not window(w["id"]), 1.2):
+        saved = answer(w, name) or saved
+    return f"saved and closed {name}" if saved else f"closed {name}"
+
+
+def save_first(w):
+    desk.focus(w)
+    if not until(lambda: (window(w["id"]) or {}).get("active"), 1):
+        return False                              # never press keys in some other window
+    desk.press(["ctrl"], "s")
+    return until(lambda: not UNSAVED.search((window(w["id"]) or {"title": ""})["title"]), 1.5)
+
+
+def answer(w, name):
+    """The app did not close: when it is asking about unsaved work, press its own Save button."""
+    left_open = LeftOpen(f"{name} is asking something before it closes, so I left it open")
+    try:
+        desk.focus(w)
+        time.sleep(0.25)
+        others = {x["id"] for x in desk.windows()}
+        scr = desk.screen()
+        ppm = desk.capture(scr)
+        seen = screen.both(ppm)
+        if not any(ASKS.search(" ".join(x[0] for x in words)) for words in seen):
+            if until(lambda: not window(w["id"]), 2):       # it was only slow
+                return False
+            raise left_open
+        spot = screen.button(ppm, "save")
+        if not spot:
+            raise left_open
+        desk.click(scr["x"] + spot[0] * scr["w"], scr["y"] + spot[1] * scr["h"])
+        if until(lambda: not window(w["id"]), 2.5):
+            return True
+        if any(x["id"] not in others for x in desk.windows()):
+            raise LeftOpen(f"{name} has new work that needs a file name, so I left it open")
+        raise left_open
+    finally:
+        screen.forget()
 
 
 def volume(arg):
@@ -243,10 +329,18 @@ def parse(line):
     return (verb, arg.strip()) if verb in ACTIONS or verb == "say" else None
 
 
+def harmless(verb, arg):
+    """Opening an installed app and closing a window (it saves first) lose nothing and send nothing."""
+    return verb == "close" or verb == "open" and not SITE.fullmatch(arg) and (
+        arg.lower() in ALIASES or match(arg, desk.apps()) is not None)
+
+
 def perform(verb, arg, confirm, tainted=False):
     """tainted: text the user did not write (a file, a window title) is in the conversation, so ask first."""
-    if (verb in NEEDS_OK or tainted and verb not in LOOKUPS) and not confirm(f"{verb} {arg}".strip()):
+    if (verb in NEEDS_OK or tainted and verb not in LOOKUPS and not harmless(verb, arg)) and not confirm(f"{verb} {arg}".strip()):
         raise Declined("stopped")
+    if verb == "close":
+        return ACTIONS[verb](arg, confirm)
     if verb in CLICKS:
         return ACTIONS[verb](arg, None if tainted else confirm)      # tainted: just asked
     return ACTIONS[verb](arg)

@@ -45,8 +45,7 @@ def transcribe(path=WAV):
     try:
         p = subprocess.run(["hex", "transcribe", str(path)], capture_output=True, text=True, timeout=60)
     finally:
-        if path == WAV:
-            WAV.unlink(missing_ok=True)      # the recording is not kept
+        path.unlink(missing_ok=True)         # the recording is not kept
     if "no speech" in p.stderr:
         return ""
     if p.returncode:

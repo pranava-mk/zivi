@@ -137,11 +137,14 @@ class Engine:
         return "".join(out), {"first_s": first, "total_s": time.monotonic() - t0, "logprobs": probs, **timings}
 
 
+def free_gb():
+    with open("/proc/meminfo") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("MemAvailable")) / 2**20
+
+
 def big_memory():
     """The cap for the 30B: less when the desktop is using the memory, so nothing else gets pushed out."""
-    with open("/proc/meminfo") as f:
-        free = next(int(line.split()[1]) for line in f if line.startswith("MemAvailable")) / 2**20
-    return f"{max(5.0, min(c.MEM_GB, free - 1.5)):.1f}G"
+    return f"{max(5.0, min(c.MEM_GB, free_gb() - 1.5)):.1f}G"
 
 
 # MOE_*: the expert cache (engine/stream). Guessing ahead is only worth it for prompts of 64 tokens or more.

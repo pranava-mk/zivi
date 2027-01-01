@@ -1,7 +1,7 @@
 """Linux. Windows are controlled through Hyprland, Sway or X11, whichever is running.
 
 GNOME and KDE on Wayland do not let other programs control windows, so those verbs say so there.
-A window is {"id", "app", "title", "workspace"}.
+A window is {"id", "app", "title", "workspace", "active", "pid"}.
 """
 import json
 import os
@@ -66,7 +66,7 @@ def _sway_windows(node, workspace=""):
     if node.get("pid") and node.get("type") in ("con", "floating_con"):
         app = node.get("app_id") or (node.get("window_properties") or {}).get("class") or ""
         yield {"id": str(node["id"]), "app": app, "title": node.get("name") or "", "workspace": workspace,
-               "active": bool(node.get("focused"))}
+               "active": bool(node.get("focused")), "pid": node["pid"]}
     for child in node.get("nodes", []) + node.get("floating_nodes", []):
         yield from _sway_windows(child, workspace)
 
@@ -81,15 +81,15 @@ def windows():
     if s == "hyprland":
         active = json.loads(run("hyprctl", "activewindow", "-j") or "{}").get("address")
         return [{"id": w["address"], "app": w["class"], "title": w["title"], "workspace": w["workspace"]["name"],
-                 "active": w["address"] == active} for w in json.loads(run("hyprctl", "clients", "-j") or "[]")]
+                 "active": w["address"] == active, "pid": w["pid"]} for w in json.loads(run("hyprctl", "clients", "-j") or "[]")]
     if s == "sway":
         return list(_sway_windows(json.loads(run("swaymsg", "-r", "-t", "get_tree"))))
     if s == "x11":
         active, found = _x11_active(), []
-        for line in run("wmctrl", "-lx").splitlines():
-            wid, desk, app, _host, *title = line.split(None, 4)
+        for line in run("wmctrl", "-lpx").splitlines():
+            wid, desk, pid, app, _host, *title = line.split(None, 5)
             found.append({"id": wid, "app": app.split(".")[-1], "title": title[0] if title else "",
-                          "workspace": str(int(desk) + 1), "active": int(wid, 16) == active})
+                          "workspace": str(int(desk) + 1), "active": int(wid, 16) == active, "pid": int(pid)})
         return found
     unsupported()
 
@@ -116,6 +116,40 @@ def close(w):
         run("wmctrl", "-ic", w["id"])
     else:
         unsupported()
+
+
+TERMINALS = re.compile(r"foot|ghostty|kitty|alacritty|wezterm|konsole|ptyxis|xterm|terminal", re.I)
+SHELLS = {"bash", "zsh", "fish", "sh", "dash", "nu"}
+# closing the window loses nothing in these
+HARMLESS = {"tmux", "btop", "htop", "top", "less", "man", "watch", "cava", "fastfetch", "sleep"}
+
+
+def _stat(pid):
+    """(name, parent, process group, foreground group of its terminal)"""
+    with open(f"/proc/{pid}/stat") as f:
+        name, _, rest = f.read().partition("(")[2].rpartition(")")
+    v = rest.split()
+    return name, int(v[1]), int(v[2]), int(v[5])
+
+
+def running(w):
+    """The program a terminal window is busy with, or "". Closing the window would end it."""
+    if not TERMINALS.search(w["app"]) or not w.get("pid"):
+        return ""
+    procs = {}
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                procs[int(p.name)] = _stat(p.name)
+            except (OSError, ValueError, IndexError):
+                continue
+    for name, parent, group, front in list(procs.values()):
+        if parent == w["pid"]:
+            busy = procs.get(front, (name,))[0] if front > 0 else name
+            busy = busy.split(":")[0]
+            if busy not in SHELLS | HARMLESS:
+                return busy
+    return ""
 
 
 def workspace(n):

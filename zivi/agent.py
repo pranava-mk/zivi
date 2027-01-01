@@ -1,5 +1,6 @@
 """Turn one request into desktop actions. Each command runs the moment its line is complete."""
 import re
+import threading
 import time
 
 from . import actions, engine, fast
@@ -117,10 +118,14 @@ class Agent:
         self.show, self.confirm, self.do, self.small, self.big = show, confirm, do, small, big
         self.partial = partial or (lambda text: None)
         self.t0 = self.first_action = None
-        self.tainted = False
+        self.tainted = self.failed = False
+        self.stop = threading.Event()       # set from another thread: end this request at the next step
 
     def act(self, verb, arg, quiet=False):
         """Run one command; returns (ok, result text)."""
+        if self.stop.is_set():
+            self.show("Stopped")
+            raise actions.Declined("stopped")
         if self.first_action is None:
             self.first_action = time.monotonic() - self.t0
         if verb == "say":
@@ -128,15 +133,18 @@ class Agent:
             return True, ""
         try:
             result = self.do(verb, arg, self.confirm, self.tainted)
-        except actions.Declined:
-            self.show("Stopped")
+        except actions.Declined as e:
+            self.failed = isinstance(e, actions.LeftOpen)
+            self.show(str(e) if self.failed else "Stopped")
             raise
         except Exception as e:                      # reported to the user and to the model
             if quiet:
                 self.first_action = None
             else:
                 self.show(f"{verb} {arg}: {e}")
+            self.failed = not quiet
             return False, f"error: {e}"
+        self.failed = False
         if verb in actions.LOOKUPS:
             self.tainted = True
         else:
@@ -145,6 +153,8 @@ class Agent:
 
     def handle(self, text):
         self.t0, self.first_action, self.tainted = time.monotonic(), None, False
+        self.failed = False
+        self.stop.clear()
         try:
             return {"route": self._handle(text), "first_action_s": self.first_action}
         except actions.Declined:
@@ -200,6 +210,9 @@ class Agent:
 
         def piece(p):
             nonlocal buf
+            if self.stop.is_set():
+                self.show("Stopped")
+                raise actions.Declined("stopped")
             buf += p
             while "\n" in buf:
                 done, buf = buf.split("\n", 1)

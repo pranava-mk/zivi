@@ -3,7 +3,7 @@
 set -euo pipefail
 repo=${ZIVI_REPO:-https://github.com/pranava-mk/zivi}
 dest=${ZIVI_HOME:-$HOME/.local/share/zivi/app}
-deps=(python python-gobject gtk4 gtk4-layer-shell git cmake gcc make curl grim wtype tesseract tesseract-data-eng pipewire)
+deps=(python python-gobject gtk4 gtk4-layer-shell git cmake gcc make curl grim wtype tesseract tesseract-data-eng pipewire pipewire-audio python-numpy)
 
 ask() {    # works when piped from curl too; no terminal means no
   local a=

@@ -16,6 +16,7 @@ from .desktop.base import ActionError
 NOISE = set("a an the this that button link tab icon field box menu item option entry folder song email chat called "
             "named labelled labeled says saying which with from on to".split())
 NEGATIVE = bytes(range(255, -1, -1))
+WHITE = bytes(0 if v > 204 else 255 for v in range(256))
 
 
 def words(ppm):
@@ -84,6 +85,37 @@ def places(found, wanted):
         if len({w[1] for w in run}) == 1 and all(same(norm(w[0]), t) for w, t in zip(run, wanted)):
             hits.append(((run[0][2] + run[-1][4]) / 2, (min(w[3] for w in run) + max(w[5] for w in run)) / 2))
     return hits
+
+
+def button(ppm, word):
+    """The one button that says just this word, as fractions of the screen: Save, but not Don't Save or Save As."""
+    width, height, _ = pixels(ppm)
+    hits = []
+    for read in (words, lambda p: words(negative(p)), coloured):
+        found = read(ppm)
+        for w in found:
+            near = 2 * max(w[5] - w[3], 9)
+            if norm(w[0]) == word and not any(
+                    o is not w and abs(o[3] + o[5] - w[3] - w[5]) < near
+                    and max(w[2] - o[4], o[2] - w[4]) < near for o in found):
+                hits = merge(hits, [((w[2] + w[4]) / 2, (w[3] + w[5]) / 2)])
+        if hits:
+            break
+    return (hits[0][0] / width, hits[0][1] / height) if len(hits) == 1 else None
+
+
+def coloured(ppm):
+    """White words on a blue or green button: keep only what is nearly white, as black, twice as large."""
+    width, height, px = pixels(ppm)
+    grey = bytes(map(min, bytes(px[0::3]), bytes(px[1::3]), bytes(px[2::3]))).translate(WHITE)
+    rows = []
+    for y in range(height):
+        line = grey[y * width:(y + 1) * width]
+        twice = bytearray(2 * width)
+        twice[0::2] = twice[1::2] = line
+        rows += [bytes(twice)] * 2
+    big = b"P5 %d %d 255\n" % (2 * width, 2 * height) + b"".join(rows)
+    return [(t, n, a / 2, b / 2, c / 2, d / 2) for t, n, a, b, c, d in _read(big)]
 
 
 def merge(a, b):

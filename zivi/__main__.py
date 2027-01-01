@@ -1,16 +1,19 @@
 """zivi command line."""
 import hashlib
+import shutil
 import socket
 import subprocess
 import sys
 import time
+import zipfile
 
 from . import config as c, engine
 from .desktop import desk
 
 USAGE = """zivi setup        build the engine, download the model (24 GB) and prepare it
 zivi up | down    start or stop the background service and the engine
-zivi talk         press once to speak, again to send (bind this to a key)
+zivi talk         start listening, and again to stop (bind this to a key)
+zivi voice        learn your voice again
 zivi ask TEXT     type a request instead
 zivi run TEXT     one request in the terminal, with timings, no overlay
 zivi status       what is running"""
@@ -54,6 +57,27 @@ def fetch(url, sha):
     part.rename(path)
 
 
+def ears():
+    """Hands-free listening: 45 MB."""
+    wheel = c.EARS_WHEELS.get(f"{sys.version_info[0]}.{sys.version_info[1]}")
+    if not wheel:
+        print("  hands-free listening needs Python 3.12 to 3.14, so zivi talk stays press to speak, press to send")
+        return
+    for url, sha in (c.VAD_MODEL, c.VOICE_MODEL):
+        fetch(url, sha)
+    if (c.EARS / "sherpa_onnx").is_dir():
+        return
+    part = c.EARS.with_suffix(".part")
+    shutil.rmtree(part, ignore_errors=True)
+    for url, sha in (wheel, c.EARS_CORE):
+        fetch(url, sha)
+        whl = c.MODELS / url.rsplit("/", 1)[1]
+        with zipfile.ZipFile(whl) as z:
+            z.extractall(part)
+        whl.unlink()
+    part.rename(c.EARS)
+
+
 def setup():
     root = c.Path(__file__).resolve().parent.parent
     if not c.SERVER.exists():
@@ -62,6 +86,7 @@ def setup():
     subprocess.run(["chattr", "+C", c.MODELS], stderr=subprocess.DEVNULL)   # btrfs: faster direct reads
     for url, sha in (c.SMALL_MODEL, c.EYES_MODEL, c.EYES_VISION, c.BIG_MODEL):
         fetch(url, sha)
+    ears()
     print("ready")
     for what, tools in desk.missing().items():
         print(f"  {what} will not work yet, it needs {tools}")
@@ -81,8 +106,12 @@ def main(argv):
         engine.SMALL.stop()
         engine.BIG.stop()
         engine.EYES.stop()
-    elif cmd in ("talk", "ask") and (cmd == "talk" or rest):
-        send("talk" if cmd == "talk" else f"ask {rest}")
+    elif cmd in ("talk", "voice"):
+        send(cmd)
+    elif cmd == "ears":
+        ears()
+    elif cmd == "ask" and rest:
+        send(f"ask {rest}")
     elif cmd == "run" and rest:
         from .agent import Agent
         r = Agent(confirm=confirm).handle(rest)

@@ -5,6 +5,8 @@ import socket
 import threading
 import time
 import tomllib
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ctypes.CDLL("libgtk4-layer-shell.so", mode=ctypes.RTLD_GLOBAL)    # has to load before GTK
@@ -16,8 +18,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell as Layer  # noqa: E402
 
-from . import config as c, engine, voice  # noqa: E402
+from . import actions, config as c, ears, engine, fast, voice  # noqa: E402
 from .agent import Agent, prompt  # noqa: E402
+from .desktop import desk  # noqa: E402
+from .sounds import Sounds  # noqa: E402
 
 SOCK = c.RUN / "zivi.sock"
 HIDE_MS = 6000
@@ -46,7 +50,13 @@ class Overlay:
         self.busy = threading.Lock()
         self.answer = self.hide_id = self.rec_id = None
         self.answered = threading.Event()
-        self.lines = []
+        self.lines, self.todo = [], deque()
+        self.asking = False
+        self.ears = self.voice = self.learning = self.elsewhere = None
+        self.half, self.half_until, self.until, self.asked = None, 0, 0, 0      # an unfinished sentence
+        self.pool = ThreadPoolExecutor(1)           # sentences, in the order they were said
+        self.side = ThreadPoolExecutor(1)
+        self.sounds = Sounds()
         self.agent = Agent(show=lambda t: GLib.idle_add(self.add, t), confirm=self.confirm,
                            partial=lambda t: GLib.idle_add(self.partial, t))
         self.used = time.monotonic()
@@ -75,12 +85,15 @@ class Overlay:
     def idle(self):
         """Give memory back when nobody is using it, the big engine first."""
         unused = time.monotonic() - self.used
+        on = self.ears and self.ears.on()
+        if on and time.monotonic() - self.asked > c.LISTEN_MIN * 60:
+            self.sleep("Stopped listening, it has been quiet for a while")
         if not self.busy.locked():
-            if unused > c.BIG_IDLE_S and engine.BIG.active():
+            if unused > c.BIG_IDLE_S and not (on and engine.free_gb() > 3) and engine.BIG.active():
                 engine.BIG.stop()
             if unused > c.BIG_IDLE_S and engine.EYES.active():
                 engine.EYES.stop()
-            if unused > c.IDLE_S and engine.SMALL.active():
+            if unused > c.IDLE_S and not on and engine.SMALL.active():
                 engine.SMALL.stop()
         return True
 
@@ -97,12 +110,15 @@ class Overlay:
         if self.hide_id:
             GLib.source_remove(self.hide_id)
             self.hide_id = None
+        self.win.set_default_size(1, 1)              # shrink back to what is shown now
         self.win.set_visible(True)
         if hide:
             self.hide_id = GLib.timeout_add(HIDE_MS, self.hide)
 
     def hide(self):
         self.hide_id = None
+        if self.ears and self.ears.on():
+            return self.rest()
         self.win.set_visible(False)
         return False
 
@@ -114,15 +130,18 @@ class Overlay:
     def confirm(self, what):
         self.answer = False
         self.answered.clear()
+        self.asking = True
+        self.sounds.play("ask")
         GLib.idle_add(self.ask, "".join(ch for ch in what if ch.isprintable()))
         self.answered.wait(20)
+        self.asking = False
         GLib.idle_add(self.release)
         threading.Event().wait(0.2)      # keyboard focus goes back to the app first
         return self.answer
 
     def ask(self, what):
         Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.EXCLUSIVE)
-        self.card(self.heard.get_text(), what, "Y to do it, N to stop")
+        self.card(self.heard.get_text(), what, "Say yes or no, or press Y or N" if self.ears and self.ears.on() else "Y to do it, N to stop")
 
     def release(self):
         Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
@@ -135,8 +154,148 @@ class Overlay:
             self.answered.set()
         return True
 
-    # requests
+    # listening: one press turns it on, requests flow until you turn it off
     def talk(self):
+        if not ears.installed():
+            return self.push_to_talk()
+        if self.learning is not None or self.ears and self.ears.on():
+            return self.sleep()
+        try:
+            self.ears = self.ears or ears.Ears(self.heard_speech, self.speech_starts,
+                                               lambda why: GLib.idle_add(self.sleep, why))
+            self.voice = self.voice or ears.Voice()
+            self.ears.start()
+        except Exception as e:
+            self.sounds.play("failed")
+            return self.card(body=f"I cannot listen: {e}", hide=True)
+        self.used = self.asked = time.monotonic()
+        threading.Thread(target=warm, daemon=True).start()
+        if not self.voice.owner:
+            return self.lesson([])
+        threading.Thread(target=warm_big, daemon=True).start()
+        self.sounds.play("listening")
+        self.rest()
+
+    def sleep(self, why="Not listening"):
+        if self.ears:
+            self.ears.stop()
+        self.learning, self.half, self.until = None, None, 0
+        self.sounds.play("off")
+        if not self.busy.locked():
+            self.card(body=why, hide=True)
+        return False
+
+    def relearn(self):
+        """zivi voice: forget the voice and learn it again."""
+        if not ears.installed():
+            return self.card(body="Run zivi setup first", hide=True)
+        if self.ears and self.ears.on():
+            self.sleep()
+        c.PROFILE.unlink(missing_ok=True)
+        if self.voice:
+            self.voice.owner = None
+        self.talk()
+
+    def lesson(self, done, note=""):
+        """The first time, you read three lines so that zivi can tell you from everybody else."""
+        self.learning = done
+        n = len(done)
+        if n < len(ears.LESSON):
+            if not done and not note:
+                self.sounds.play("listening")
+            return self.card(note or "Let me learn your voice. Read this aloud:", f"\u201c{ears.LESSON[n]}\u201d",
+                             f"{n + 1} of {len(ears.LESSON)}. Only numbers that describe your voice are kept, on this computer")
+        self.learning = None
+        try:
+            self.voice.learn(done)
+        except Exception as e:
+            self.sounds.play("failed")
+            return self.lesson([], f"Once more please, {e}")
+        self.sounds.play("done")
+        self.card("Got it, I know your voice now.", "Just say what you want", "Super+Z or \u201cstop listening\u201d turns me off")
+        self.hide_id = GLib.timeout_add(HIDE_MS, self.rest)
+
+    def rest(self):
+        """The small sign that the microphone is on."""
+        self.hide_id = None
+        if self.ears and self.ears.on() and self.learning is None and not self.busy.locked():
+            self.lines = []
+            self.card(hint="\u25cf  listening")
+        return False
+
+    def speech_starts(self):
+        """Called on the microphone thread, so the slow check runs beside it."""
+        self.elsewhere = self.side.submit(ears.dictating)
+
+    def heard_speech(self, samples):
+        self.pool.submit(self._heard, samples, self.elsewhere)
+
+    def _heard(self, samples, elsewhere):
+        try:
+            self.sort(samples, elsewhere)
+        except Exception as e:                       # one bad sentence must not end the listening
+            print(f"ears: {e}", flush=True)
+
+    def sort(self, samples, elsewhere):
+        """Was that you, and was it for zivi? Everything else is dropped without a sound."""
+        secs = len(samples) / ears.RATE
+        if self.learning is not None:
+            if secs < ears.LESSON_S:
+                GLib.idle_add(self.lesson, self.learning, "A little longer, the whole line please:")
+            else:
+                GLib.idle_add(self.lesson, [*self.learning, samples], "Good. Now this one:")
+            return
+        t0 = time.monotonic()
+        if secs >= ears.LONGEST_S - 1 or elsewhere and elsewhere.result():
+            return
+        like = self.voice.score(samples)
+        if like < ears.SAME:
+            print(f"ears: somebody else ({like:.2f}, {secs:.1f}s)", flush=True)
+            return
+        if self.half is not None and t0 < self.half_until:      # "set the volume to" ... "forty"
+            samples = [*self.half, *[0.0] * (ears.RATE // 6), *samples]
+        self.half = None
+        path = c.RUN / "said.wav"
+        ears.save(samples, path)
+        text = voice.transcribe(path)
+        took = time.monotonic() - t0
+        if not text or not self.ears.on():
+            return
+        if self.asking:                              # a question is open: only yes or no counts
+            if fast.is_(fast.YES, text) or fast.is_(fast.NO, text):
+                self.answer = fast.is_(fast.YES, text)
+                self.answered.set()
+            return
+        if fast.is_(fast.SLEEP, text):
+            GLib.idle_add(self.sleep)
+            return
+        if self.busy.locked() and fast.is_(fast.STOP, text):
+            self.agent.stop.set()
+            self.todo.clear()
+            return
+        now = time.monotonic()
+        named = fast.NAME.match(text)
+        if named and not fast.plain(fast.NAME.sub("", text)):
+            self.until = now + 8                     # just the name: the next sentence is for zivi
+            self.sounds.play("heard")
+            GLib.idle_add(self.card, "", "Yes?")
+            GLib.timeout_add(8000, self.rest)
+            return
+        called = now < self.until or named
+        if fast.unfinished(text):
+            self.half, self.half_until = samples, now + 4
+            return
+        if not called and (ears.in_a_call() or not fast.meant(text, has_window, has_app)):
+            print(f"ears: not for me ({like:.2f}, {took:.2f}s)", flush=True)
+            return
+        self.until = 0
+        self.asked = now
+        self.sounds.play("heard")
+        print(f"ears: you ({like:.2f}), understood {took:.2f}s after you stopped", flush=True)
+        self.work(fast.NAME.sub("", fast.plain(text)))
+
+    def push_to_talk(self):
+        """Without the listening parts: press to speak, press again to send."""
         if voice.recording():
             if self.rec_id:
                 GLib.source_remove(self.rec_id)
@@ -148,24 +307,35 @@ class Overlay:
             self.used = time.monotonic()
             threading.Thread(target=warm, daemon=True).start()     # loads while you speak
             voice.start()
+            self.sounds.play("listening")
             self.card(body="Listening", hint="Press again when you are done")
             self.rec_id = GLib.timeout_add_seconds(voice.MAX_S, self.timed_out)
 
     def timed_out(self):
         self.rec_id = None
         if voice.recording():
-            self.talk()
+            self.push_to_talk()
         return False
 
+    # requests: one at a time, the next ones wait their turn
     def work(self, text):
-        threading.Thread(target=self._work, args=(text,), daemon=True).start()
-
-    def _work(self, text):
-        if not self.busy.acquire(blocking=False):
-            GLib.idle_add(self.hint.set_text, "Still busy with this one, ask again in a moment")
-            GLib.idle_add(self.hint.set_visible, True)
+        if len(self.todo) >= 3:
+            GLib.idle_add(self.add, "That is too much at once, ask again in a moment")
             return
+        self.todo.append(text)
+        threading.Thread(target=self._work, daemon=True).start()
+
+    def _work(self):
+        with self.busy:
+            if not self.todo:
+                return                               # "stop" emptied the list
+            self._one(self.todo.popleft())
+        GLib.idle_add(self.finish)
+
+    def _one(self, text):
         self.lines, self.used = [], time.monotonic()
+        over = threading.Event()
+        threading.Thread(target=self.pulse, args=(over,), daemon=True).start()
         try:
             text = text or voice.transcribe()
             if not text:
@@ -174,15 +344,34 @@ class Overlay:
             GLib.idle_add(self.card, text, "...")
             r = self.agent.handle(text)
             print(f"{r['route']}: first action {r['first_action_s'] or 0:.2f}s", flush=True)
+            self.sounds.play("failed" if self.agent.failed else "off" if r["route"] == "stopped" else "done")
         except Exception as e:                       # keep the service alive, tell the user
+            self.sounds.play("failed")
             GLib.idle_add(self.add, f"Could not do that: {e}")
         finally:
+            over.set()
             self.used = time.monotonic()
-            self.busy.release()
-            GLib.idle_add(self.finish)
+
+    def pulse(self, over):
+        """A soft tick while it takes longer, so silence never means it did not hear you."""
+        while not over.wait(1.6):
+            if not self.asking:
+                self.sounds.play("thinking")
 
     def finish(self):
-        self.card(self.heard.get_text(), "\n".join(self.lines[-6:]) or "Done", hide=True)
+        if not self.busy.locked():
+            self.card(self.heard.get_text(), "\n".join(self.lines[-6:]) or "Done", hide=True)
+
+
+def has_window(name):
+    try:
+        return actions.find_window(name, titles=False) is not None
+    except actions.ActionError:
+        return False
+
+
+def has_app(name):
+    return name in actions.ALIASES or actions.match(name, desk.apps()) is not None
 
 
 def listen(ui):
@@ -202,6 +391,8 @@ def listen(ui):
                 continue
         if msg == "talk":
             GLib.idle_add(ui.talk)
+        elif msg == "voice":
+            GLib.idle_add(ui.relearn)
         elif msg.startswith("ask "):
             GLib.idle_add(ui.work, msg[4:])
 
@@ -213,6 +404,15 @@ def warm():
         print("ready", flush=True)
     except (OSError, RuntimeError) as e:
         print(f"warm: {e}", flush=True)
+
+
+def warm_big():
+    """The 30B takes 15 seconds to load. Do that up front when there is plenty of memory."""
+    if engine.free_gb() > c.MEM_GB + 1:
+        try:
+            engine.BIG.warm(prompt())
+        except (OSError, RuntimeError) as e:
+            print(f"warm: {e}", flush=True)
 
 
 def main():

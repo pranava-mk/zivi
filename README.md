@@ -12,11 +12,26 @@ The installer is for Arch and Omarchy. It asks before it installs packages and a
 ```
 zivi ask "open telegram and set brightness to sixty"
 zivi ask "click settings and then click cancel"
-zivi talk        # press to speak, press again to send. Bind it to a key.
+zivi talk        # start listening, and again to stop. Bind it to a key.
 zivi down        # stop it and give the memory back
 ```
 
 On Hyprland I use Super+Z. Voice needs [Hex](https://github.com/anomalyco/hex) (`hex-bin` on Omarchy and the AUR). Without it, typing still works.
+
+## Talking to it
+
+Press the key once and zivi keeps listening until you press it again or say "stop listening". The first time, you read three lines
+aloud so it learns your voice (`zivi voice` does that again). After that:
+
+- Somebody else talking, a video or a bag landing on the desk does nothing. It compares each sentence with your voice first.
+- It acts on things that sound like a request, such as "close telegram". For questions, say its name: "zivi, what is 12 plus 30".
+- While another app uses the microphone, such as a call, it only answers to its name.
+- Soft tones tell you what it is doing: listening, heard you, still thinking, done, needs a yes or no, failed. `ZIVI_SOUND=0` turns them off.
+- It turns itself off after 30 minutes without a request.
+
+On recordings of 40 people, cut to 2 seconds, the voice check let in 1.5% of the strangers and missed the right person 0.3% of the time.
+One second with somebody else talking underneath is harder: it missed 6.8%. Say it again and it usually gets through.
+It is a filter, not a lock: a recording of you would pass, so sending, buying, deleting and typing still ask.
 
 ## Who answers
 
@@ -54,10 +69,14 @@ It also needs systemd and an x86_64 processor.
 
 ## What it will not do behind your back
 
-It has a fixed list of actions and no shell. Typing, pressing keys and closing windows ask first. So does clicking something
-that says Send, Buy, Delete or the like. Once zivi has read a file or a window title, every action asks, because that text could be trying to give it orders.
+It has a fixed list of actions and no shell. Typing and pressing keys ask first. So does clicking something
+that says Send, Buy, Delete or the like. Once zivi has read a file or a window title, everything but opening an app and closing a window asks,
+because that text could be trying to give it orders.
 
-The models run with no network access and cannot see your home folder. Screenshots and recordings are not kept.
+Closing saves first. If the app asks about unsaved work, zivi presses its Save button. New work without a file name stays open for you to name,
+and a terminal that is still running something asks before it closes.
+
+The models run with no network access and cannot see your home folder. Screenshots and recordings are not kept. Your voice is stored as a list of numbers, readable only by you.
 Web searches open in your normal browser, so those do leave your machine.
 
 I ran memory checkers, a secret scan and fake attacks against it, and fixed four real holes. The thread checker still reports races
@@ -70,6 +89,7 @@ Giving it a goal and letting it work out the steps. Right now it does the steps 
 ## Built on
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) at a pinned commit, and [moe-stream](https://github.com/Wok3b/moe-stream) by Wok3b for
-reading experts from disk, which lives in `engine/stream` under its own MIT licence. zivi is MIT too. The models have their own licences.
+reading experts from disk, which lives in `engine/stream` under its own MIT licence. Listening uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx),
+[Silero VAD](https://github.com/snakers4/silero-vad) and a [3D-Speaker](https://github.com/modelscope/3D-Speaker) voice model. zivi is MIT too. The models have their own licences.
 
 Run the tests with `python3 -m unittest discover -s tests`.
