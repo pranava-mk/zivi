@@ -2,6 +2,7 @@
 import re
 import shutil
 
+from . import hands
 from .shell import FACTS, symbols
 
 NUM = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
@@ -36,7 +37,7 @@ SECOND = re.compile(r"\b(and|then)( then)? (open|close|go|set|turn|mute|unmute|p
 
 
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay)[, ]+)?z[aeiy]+[bv]+(?:y|i|ie|ee|ey)\b[,.!? ]*", re.I)     # how it gets written down
-POLITE = re.compile(r"^(?:(?:and|then|now|also|so|please|can you|could you|would you)[, ]+)*", re.I)
+POLITE = re.compile(r"^(?:(?:and|then|now|also|so|please|just|can you|could you|would you|i (?:want|need|would like|'?d like) you to|i'?d like you to)[, ]+)*", re.I)
 STOP = re.compile(r"(stop|cancel|never ?mind|stop (that|it))", re.I)
 SLEEP = re.compile(r"(stop listening|go to sleep|sleep|that'?s all|goodbye|turn off the mic(rophone)?)", re.I)
 YES = re.compile(r"(yes|yeah|yep|yup|sure|ok|okay|do it|go ahead|confirm|yes please)", re.I)
@@ -69,6 +70,12 @@ LOOK = re.compile(r"(what|which|who|is|are|does|do|how|why|where|can you see|tel
                   rf"|what(('?s| is| does)) (this|that|the) ({_THING}( .*)?|mean|say|do|saying|about)|what('?s| is) (this|that)"
                   rf"|(why|how) .*\b(this|that) (error|message|dialog|popup)( .*)?", re.I)
 PLAINLY = re.compile(rf"\bscreen\b|looking at|^(explain|describe|summari[sz]e) this {_THING}|^what does this (error|message)", re.I)
+
+
+def by_hand(text):
+    """Steps for the mouse and the keyboard, or None. Capitals stay as you said them."""
+    t = re.sub(r" (please|for me)$", "", POLITE.sub("", NAME.sub("", plain(text))), flags=re.I)
+    return hands.steps(t)
 
 
 def shell(text):
@@ -105,7 +112,7 @@ def called(text):
     ws = t.split()
     for skip in range(min(4, len(ws))):
         rest = POLITE.sub("", " ".join(ws[skip:]).strip(" ,.!?"))
-        if rest and (match(rest) or REQUEST.match(rest) or look(rest) or fact(rest) or shell(rest)):
+        if rest and (match(rest) or REQUEST.match(rest) or look(rest) or fact(rest) or shell(rest) or by_hand(rest)):
             return rest
     return "" if len(ws) < 3 else t
 
@@ -121,6 +128,8 @@ def meant(text, has_window=lambda name: True, has_app=lambda name: True):
     if NAME.match(t):
         return True
     t = POLITE.sub("", t)
+    if by_hand(t):
+        return hands.spoken_to_zivi(t)
     if look(t):
         return PLAINLY.search(t) is not None
     if fact(t):

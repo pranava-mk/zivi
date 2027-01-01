@@ -264,7 +264,13 @@ def type_(arg):
 MODS = {"ctrl": "ctrl", "control": "ctrl", "alt": "alt", "shift": "shift", "super": "super"}
 
 
+def front():
+    return next((w for w in desk.windows() if w["active"]), None) or {"app": "", "title": ""}
+
+
 def key(arg):
+    if arg in ("copy", "paste"):                     # ctrl+c would stop the program in a terminal
+        arg = ("ctrl+shift+" if re.search(KINDS["terminal"], front()["app"], re.I) else "ctrl+") + ("c" if arg == "copy" else "v")
     *mods, last = arg.replace(" ", "").split("+")
     if not re.fullmatch(r"\w+", last) or any(m.lower() not in MODS for m in mods):
         raise ActionError(f"unknown key {arg}")
@@ -278,26 +284,91 @@ RISKY = re.compile(r"\b(send|submit|post|publish|reply|buy|pay|purchase|order|ch
                    r"sign ?out|log ?out|shut ?down|restart|install)\b", re.I)
 
 
-def clicker(button="left", times=1):
+def aside(scr):
+    """For screen.locate: the mouse a little further down or up, and a new picture."""
+    def go():
+        pos = desk.cursor()
+        if not pos or not (scr["x"] <= pos[0] < scr["x"] + scr["w"] and scr["y"] <= pos[1] < scr["y"] + scr["h"]):
+            return None
+        desk.nudge(0, 70 if pos[1] < scr["y"] + scr["h"] - 90 else -70)
+        time.sleep(0.08)
+        return desk.capture(scr)
+    return go
+
+
+def clicker(button="left", times=1, mod=""):
+    name = f"{mod} clicked" if mod else {"left": "", "right": "right ", "middle": "middle "}[button] + ("double " if times > 1 else "") + "clicked"
+
+    def here(scr, ppm, confirm):
+        """Where the mouse is. Something risky under it asks first, and so does a spot zivi cannot look up."""
+        pos = desk.cursor()
+        near = screen.text_near(ppm, (pos[0] - scr["x"]) / scr["w"], (pos[1] - scr["y"]) / scr["h"]) if pos else None
+        if confirm and (near is None or RISKY.search(near)) and not confirm("click where the mouse is" + (f" (it says: {near[:60]})" if near else "")):
+            raise Declined("stopped")
+        desk.click(None, None, button, times, mod)
+        return f"{name} here"
+
     def go(arg, confirm=None):
-        if not arg:
-            raise ActionError("click what?")
         scr = desk.screen()
         ppm = desk.capture(scr)
-        x, y, _how = screen.locate(arg, ppm, lambda: desk.capture(scr, 960))
+        if not arg:
+            return here(scr, ppm, confirm)
+        x, y, _how = screen.locate(arg, ppm, lambda: desk.capture(scr, 960), aside=aside(scr))
         near = screen.text_near(ppm, x, y)
         if confirm and (RISKY.search(arg) or RISKY.search(near)):
             if not confirm(f"click {arg}" + (f" (it says: {near[:60]})" if near else "")):
                 raise Declined("stopped")
-        desk.click(scr["x"] + x * scr["w"], scr["y"] + y * scr["h"], button, times)
+        desk.click(scr["x"] + x * scr["w"], scr["y"] + y * scr["h"], button, times, mod)
         for _ in range(8):                      # go on as soon as the app reacts, at most about half a second
             time.sleep(0.05)
             if screen.changed(ppm, desk.capture(scr)):
                 break
         else:
-            return f"clicked where I saw {arg}, but nothing changed on the screen"
-        return f"clicked {arg}"
+            return f"{name} where I saw {arg}, but nothing changed on the screen"
+        return f"{name} {arg}"
     return go
+
+
+def find_spot(what, scr, ppm):
+    x, y, _how = screen.locate(what, ppm, lambda: desk.capture(scr, 960), aside=aside(scr))
+    return scr["x"] + x * scr["w"], scr["y"] + y * scr["h"]
+
+
+def point(arg, confirm=None):
+    scr = desk.screen()
+    desk.point(*find_spot(arg, scr, desk.capture(scr)))
+    return f"the mouse is on {arg}"
+
+
+WAYS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
+
+
+def nudge(arg):
+    m = re.fullmatch(r"(left|right|up|down) (\d{1,4})", arg)
+    if not m:
+        raise ActionError("the mouse moves left, right, up or down")
+    dx, dy = WAYS[m[1]]
+    desk.nudge(dx * int(m[2]), dy * int(m[2]))
+    return f"moved the mouse {m[1]}"
+
+
+def drag(arg, confirm=None):
+    what, _, to = arg.partition(" -> ")
+    if not what or not to:
+        raise ActionError("drag what, and where to?")
+    if confirm and RISKY.search(arg) and not confirm(f"drag {what} to {to}"):
+        raise Declined("stopped")
+    scr = desk.screen()
+    ppm = desk.capture(scr)
+    x, y = find_spot(what, scr, ppm)
+    if to.lower() in WAYS:
+        dx, dy = WAYS[to.lower()]
+        x1 = min(max(x + dx * 200, scr["x"] + 2), scr["x"] + scr["w"] - 2)
+        y1 = min(max(y + dy * 200, scr["y"] + 2), scr["y"] + scr["h"] - 2)
+    else:
+        x1, y1 = find_spot(to, scr, ppm)
+    desk.drag(x, y, x1, y1)
+    return f"dragged {what} to {to}"
 
 
 def private(go):
@@ -310,14 +381,18 @@ def private(go):
     return run
 
 
-CLICKS = {"click": private(clicker()), "doubleclick": private(clicker(times=2)), "rightclick": private(clicker("right"))}
+CLICKS = {"click": private(clicker()), "doubleclick": private(clicker(times=2)), "rightclick": private(clicker("right")),
+          "middleclick": private(clicker("middle")), "ctrlclick": private(clicker(mod="ctrl")), "shiftclick": private(clicker(mod="shift")),
+          "point": private(point), "drag": private(drag)}
 
 
 def scroll(arg):
-    if arg not in ("up", "down"):
+    way, _, by = arg.partition(" ")
+    if way not in ("up", "down") or by and not by.isdigit():
         raise ActionError("scroll takes up or down")
-    desk.scroll(5 if arg == "down" else -5)
-    return f"scrolled {arg}"
+    by = min(int(by or 5), 60)
+    desk.scroll(by if way == "down" else -by)
+    return f"scrolled {way}"
 
 
 def find(arg):
@@ -355,7 +430,8 @@ def listing(arg):
 ACTIONS = {"open": open_, "web": web, "focus": focus, "workspace": workspace, "move": move, "close": close,
            "volume": volume, "brightness": brightness, "media": media, "screenshot": screenshot,
            "remind": remind, "type": type_, "key": key, "find": find, "read": read, "windows": listing,
-           "scroll": scroll, **CLICKS}
+           "scroll": scroll, "nudge": nudge, **CLICKS}
+BY_HAND = {"nudge", "point", "drag", "ctrlclick", "shiftclick", "middleclick"}      # only from hands.py, the models do not know them
 LOOKUPS = {"find", "read", "windows"}    # the model needs to see the result
 
 
@@ -372,9 +448,24 @@ def harmless(verb, arg):
         arg.lower() in ALIASES or match(arg, desk.apps()) is not None)
 
 
-def perform(verb, arg, confirm, tainted=False):
-    """tainted: text the user did not write (a file, a window title) is in the conversation, so ask first."""
-    if (verb in NEEDS_OK or tainted and verb not in LOOKUPS and not harmless(verb, arg)) and not confirm(f"{verb} {arg}".strip()):
+def grave_key(arg):
+    """Keys that can run, close or delete something, even when you asked for them yourself."""
+    *mods, last = arg.split("+")
+    if "super" in mods or {"ctrl", "alt"} <= set(mods) or arg in ("alt+f4", "ctrl+q"):
+        return True
+    if last == "enter":
+        return re.search(KINDS["terminal"], front()["app"], re.I) is not None
+    return last in ("delete", "backspace") and re.search(KINDS["files"], front()["app"], re.I) is not None
+
+
+def perform(verb, arg, confirm, tainted=False, own=False):
+    """tainted: text the user did not write (a file, a window title) is in the conversation, so ask first.
+    own: the user said exactly this, no model made it up. Typing and ordinary keys then need no yes."""
+    if own and not tainted:
+        ask = verb == "key" and grave_key(arg)
+    else:
+        ask = verb in NEEDS_OK
+    if (ask or tainted and verb not in LOOKUPS and not harmless(verb, arg)) and not confirm(f"{verb} {arg}".strip()):
         raise Declined("stopped")
     if verb == "close":
         return ACTIONS[verb](arg, confirm)

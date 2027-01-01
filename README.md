@@ -30,6 +30,8 @@ aloud so it learns your voice (`zivi voice` does that again). After that:
 - It acts on things that sound like a request, such as "close telegram". For questions, say its name: "zivi, what is 12 plus 30".
 - "What's on my screen", "what does this error mean" or "zivi, explain this" gets a short answer about what you are looking at.
 - "Run git status" runs a command. In a terminal window it uses the folder that terminal is in. You can also describe it: "run a command to show the biggest folders in downloads".
+- Use the mouse: "click Settings", "control click the first link", "right click here", "double click Report", "drag Report to Archive", "hover over Archive", "scroll down a lot".
+- Use the keyboard: "type see you at five", "press control shift t", "press down three times", "copy this", "click Search and type dosa and press enter".
 - While another app uses the microphone, such as a call, it only answers to its name.
 - Soft tones tell you what it is doing: listening, heard you, still thinking, done, needs a yes or no, failed. `ZIVI_SOUND=0` turns them off.
 - It turns itself off after 30 minutes without a request.
@@ -38,7 +40,7 @@ On recordings of 40 people, cut to 2 seconds, the voice check let in 1.5% of the
 One second with somebody else talking underneath is harder: it missed 6.8%. Say it again and it usually gets through.
 The name has its own small detector, because a transcriber often writes nothing for one short word. With twelve computer-made voices it
 caught a lone "zivi" 20 times out of 24, and an hour of audiobooks never set it off.
-It is a filter, not a lock: a recording of you would pass, so sending, buying, deleting and typing still ask.
+It is a filter, not a lock: a recording of you would pass, so sending, buying and deleting still ask.
 
 ## Who answers
 
@@ -83,7 +85,8 @@ Shell commands come only from your own words, never from a file, a page or a mod
 Everything else is shown first, exactly as it will run, and waits for your yes. Deleting, `sudo`, `git push` and the like need the Y key,
 because a voice can be recorded. Anything long or interactive opens in a terminal. What a command prints goes to no model.
 
-For everything else it has a fixed list of actions. Typing and pressing keys ask first. So does clicking something
+For everything else it has a fixed list of actions. What you tell it to type or press yourself happens at once. It asks when Enter would send what it just typed,
+when Enter goes to a terminal, and for keys such as Super or Alt+F4. When a model decides to type or press something, it always asks. So does clicking something
 that says Send, Buy, Delete or the like. Once zivi has read a file or a window title, everything but opening an app and closing a window asks,
 because that text could be trying to give it orders.
 

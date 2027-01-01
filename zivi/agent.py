@@ -137,27 +137,27 @@ class Agent:
         self.tainted = self.failed = False
         self.stop = threading.Event()       # set from another thread: end this request at the next step
 
-    def act(self, verb, arg, quiet=False):
+    def act(self, verb, arg, quiet=False, own=False):
         """Run one command; returns (ok, result text)."""
         if self.stop.is_set():
             self.show("Stopped")
             raise actions.Declined("stopped")
         if self.first_action is None:
             self.first_action = time.monotonic() - self.t0
-        t0 = time.monotonic()
+        t0, plain = time.monotonic(), f"({len(arg)} characters)" if verb == "type" else arg       # the log never gets what you type
         if verb == "say":
             log.write("say", text=arg)
             self.show(arg)
             return True, ""
         try:
-            result = self.do(verb, arg, self.confirm, self.tainted)
+            result = self.do(verb, arg, self.confirm, self.tainted, **({"own": True} if own else {}))
         except actions.Declined as e:
             self.failed = isinstance(e, actions.LeftOpen)
-            log.write("did", verb=verb, arg=arg, ok=False, result=str(e), secs=time.monotonic() - t0)
+            log.write("did", verb=verb, arg=plain, ok=False, result=str(e), secs=time.monotonic() - t0)
             self.show(str(e) if self.failed else "Stopped")
             raise
         except Exception as e:                      # reported to the user and to the model
-            log.write("did", verb=verb, arg=arg, ok=False, result=f"{type(e).__name__}: {e}", retry=quiet or None, secs=time.monotonic() - t0)
+            log.write("did", verb=verb, arg=plain, ok=False, result=f"{type(e).__name__}: {e}", retry=quiet or None, secs=time.monotonic() - t0)
             if quiet:
                 self.first_action = None
             else:
@@ -165,7 +165,7 @@ class Agent:
             self.failed = not quiet
             return False, f"error: {e}"
         self.failed = False
-        log.write("did", verb=verb, arg=arg, ok=True, secs=time.monotonic() - t0,      # not what is in a file
+        log.write("did", verb=verb, arg=plain, ok=True, secs=time.monotonic() - t0,      # not what is in a file
                   result=f"({len(result)} characters)" if verb in actions.LOOKUPS else result)
         if verb in actions.LOOKUPS:
             self.tainted = True
@@ -266,7 +266,22 @@ class Agent:
         finally:
             screen.forget()
 
+    def by_hand(self, steps):
+        """Mouse and keyboard, one step after the other. It ends at the first one that fails."""
+        typed = [a for v, a in steps if v == "type"]
+        if typed and ("key", "enter") in steps[steps.index(("type", typed[0])):]:       # enter often sends it, so you see it first
+            if not self.confirm(f"type \u201c{' '.join(typed)}\u201d and press enter"):
+                self.show("Stopped")
+                raise actions.Declined("stopped")
+        for verb, arg in steps:
+            if not self.act(verb, arg, own=True)[0]:
+                return
+
     def _handle(self, text):
+        steps = fast.by_hand(text)
+        if steps:
+            self.by_hand(steps)
+            return "hands"
         asked = fast.shell(text) or fast.fact(text) and (fast.fact(text), False)
         if asked:
             self.command(*asked)

@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
 from configparser import ConfigParser, Error as ConfigError
 from pathlib import Path
 
@@ -349,16 +350,79 @@ def _at(p, x, y):
             raise ActionError("the mouse did not go where it should, so I did not click")
 
 
-def click(x, y, button="left", times=1):
+@contextmanager
+def held(mod):
+    """Hold ctrl or shift. wtype lets go by itself, so the key can never stay stuck, whatever happens here."""
+    if not mod:
+        yield
+        return
+    if not has("wtype"):
+        raise ActionError("wtype is not installed, zivi needs it to hold a key")
+    p = subprocess.Popen(["wtype", "-s", WTYPE_WAIT, "-M", mod, "-s", "500", "-m", mod], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(0.3)
+        yield
+    finally:
+        try:
+            p.wait(3)
+        except subprocess.TimeoutExpired:
+            p.terminate()
+
+
+def click(x, y, button="left", times=1, mod=""):
+    """x None: where the mouse is now."""
+    with Pointer() as p:
+        if x is not None:
+            _at(p, x, y)
+        with held(mod):
+            p.click(button, times)
+
+
+def point(x, y):
     with Pointer() as p:
         _at(p, x, y)
-        p.click(button, times)
+        p.nudge(1, 0)                            # apps show a tooltip only after a movement inside them
+
+
+def nudge(dx, dy):
+    with Pointer() as p:
+        p.nudge(dx, dy)
+
+
+def cursor():
+    """Where the mouse is, or None when the desktop does not tell."""
+    if session() != "hyprland":
+        return None
+    pos = [int(v) for v in re.findall(r"-?\d+", run("hyprctl", "cursorpos"))]
+    return tuple(pos) if len(pos) == 2 else None
+
+
+def drag(x0, y0, x1, y1):
+    left, top, width, height = screen()["all"]
+    with Pointer() as p:
+        _at(p, x0, y0)
+        time.sleep(0.08)
+        p.button("left", True)
+        try:
+            for i in range(1, 21):                   # apps only see a drag when the mouse travels
+                time.sleep(0.015)
+                p.move(x0 + (x1 - x0) * i / 20 - left, y0 + (y1 - y0) * i / 20 - top, width, height)
+            time.sleep(0.15)
+        finally:
+            p.button("left", False)
 
 
 def scroll(notches):
+    """In the window in use."""
     s = screen()
+    x, y = s["x"] + s["w"] / 2, s["y"] + s["h"] / 2
+    w = next((w for w in windows() if w["active"] and w.get("rect")), None)
+    if w:
+        wx, wy, wide, tall = w["rect"]
+        if s["x"] <= wx + wide / 2 <= s["x"] + s["w"] and s["y"] <= wy + tall / 2 <= s["y"] + s["h"]:
+            x, y = wx + wide / 2, wy + tall / 2
     with Pointer() as p:
-        _at(p, s["x"] + s["w"] / 2, s["y"] + s["h"] / 2)
+        _at(p, x, y)
         p.scroll(notches)
 
 
@@ -374,7 +438,9 @@ def type_text(text):
 
 
 NAMES = {"enter": "Return", "esc": "Escape", "escape": "Escape", "tab": "Tab", "space": "space",
-         "backspace": "BackSpace", "delete": "Delete", "up": "Up", "down": "Down", "left": "Left", "right": "Right"}
+         "backspace": "BackSpace", "delete": "Delete", "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+         "home": "Home", "end": "End", "insert": "Insert", "pageup": "Prior", "pagedown": "Next", "plus": "plus", "minus": "minus",
+         **{f"f{i}": f"F{i}" for i in range(1, 13)}}
 
 
 def press(mods, name):

@@ -89,6 +89,11 @@ class Pointer:
         self.send(POINTER, 1, struct.pack("=IIIII", self.now(), int(x), int(y), int(width), int(height)))
         self.frame()
 
+    def nudge(self, dx, dy):
+        """From where the mouse is now, in layout units."""
+        self.send(POINTER, 0, struct.pack("=Iii", self.now(), int(dx * 256), int(dy * 256)))
+        self.frame()
+
     def button(self, name, down):
         self.send(POINTER, 2, struct.pack("=III", self.now(), BUTTONS[name], int(down)))
         self.frame()

@@ -33,10 +33,10 @@ def _read(ppm):
     found = []
     for r in csv.DictReader(io.StringIO(out.stdout.decode("utf-8", "replace")), delimiter="\t", quoting=csv.QUOTE_NONE):
         text = (r.get("text") or "").strip()
-        if text:
-            x, y = int(r["left"]), int(r["top"])
-            found.append((text, (r["block_num"], r["par_num"], r["line_num"]), x, y,
-                          x + int(r["width"]), y + int(r["height"])))
+        x, y, wide, tall = (int(r[k] or 0) for k in ("left", "top", "width", "height"))
+        for m in re.finditer(r"[^_]+", text):        # the line under a link joins its words: Opening_hours
+            found.append((m[0], (r["block_num"], r["par_num"], r["line_num"]), x + wide * m.start() // len(text), y,
+                          x + wide * m.end() // len(text), y + tall))
     return found
 
 
@@ -213,8 +213,9 @@ def changed(before, after):
     return sum(p != q for p, q in zip(a[2][::51], b[2][::51])) > 12
 
 
-def locate(target, ppm, small_png, chat=None):
-    """(x, y, how) as fractions of the screen. small_png() is only called when the vision model is needed."""
+def locate(target, ppm, small_png, chat=None, aside=None):
+    """(x, y, how) as fractions of the screen. small_png() is only called when the vision model is needed.
+    aside() moves the mouse away and takes a new picture: on some screens the arrow is in it and covers the word."""
     size = re.match(rb"P6\s+(\d+)\s+(\d+)", ppm)
     width, height = int(size[1]), int(size[2])
     wanted, hits = label(target), []
@@ -223,6 +224,14 @@ def locate(target, ppm, small_png, chat=None):
         hits = places(plain, wanted)
         if len(hits) != 1:
             hits = merge(hits, places(inverse, wanted))
+    if wanted and not hits and aside:
+        again = aside()
+        if again and again != ppm:
+            ppm = again
+            for read in both(ppm):
+                hits = merge(hits, places(read, wanted))
+    if wanted and not hits:                 # one more way to read, still much faster than the vision model
+        hits = places(coloured(ppm), wanted)
     if len(hits) == 1:
         return hits[0][0] / width, hits[0][1] / height, "read"
     x, y = ask_eyes(target, small_png(), chat)

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from zivi import actions, agent, ears, engine, fast, log, screen, shell, voice
+from zivi import actions, agent, ears, engine, fast, hands, log, screen, shell, voice
 
 log.c.LOG_DAYS = 0          # no test may write in the real log
 
@@ -136,7 +136,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(len(did), agent.MAX_TURNS + 1)
 
     def test_prompt_and_grammar_cover_every_verb(self):
-        for verb in [*actions.ACTIONS, "say"]:
+        for verb in [*(actions.ACTIONS.keys() - actions.BY_HAND), "say"]:
             self.assertIn(f'"{verb}', agent.GRAMMAR)
             self.assertRegex(agent.SYSTEM, rf"(?m)^{verb}\b")
 
@@ -234,7 +234,7 @@ class Clicks(unittest.TestCase):
                               click=lambda *a: clicked.append(a))
         with mock.patch.object(actions, "desk", fake_desk), mock.patch.object(actions.time, "sleep"), \
                 mock.patch.object(screen, "changed", lambda *a: True), \
-                mock.patch.object(screen, "locate", lambda *a: (0.5, 0.5, "seen")), \
+                mock.patch.object(screen, "locate", lambda *a, **k: (0.5, 0.5, "seen")), \
                 mock.patch.object(screen, "text_near", lambda *a: near):
             try:
                 actions.perform("click", target, lambda w: asked.append(w) or answer, tainted)
@@ -405,6 +405,85 @@ class Shell(unittest.TestCase):
         self.assertEqual(self.handle("what time is it", "never asked"), ("shell", ["date '+%H:%M'"]))
 
 
+class Hands(unittest.TestCase):
+    """Mouse and keyboard from your own words, without a model."""
+
+    def test_steps(self):
+        for text, want in (
+                ("Control click the first link.", [("ctrlclick", "the first link")]),
+                ("ctrl-click the first file and the third file", [("ctrlclick", "the first file"), ("ctrlclick", "the third file")]),
+                ("Zivi, I want you to use the mouse and click on Play", [("click", "Play")]),
+                ("type Hello there, how are you", [("type", "Hello there, how are you")]),
+                ("type salt and pepper and press enter", [("type", "salt and pepper"), ("key", "enter")]),
+                ("type good morning in the message box", [("click", "the message box"), ("type", "good morning")]),
+                ("press control shift t", [("key", "ctrl+shift+t")]), ("press down twice", [("key", "down")] * 2), ("control c", [("key", "ctrl+c")]),
+                ("press the green button", [("click", "the green button")]), ("right click here", [("rightclick", "")]),
+                ("drag report.pdf to Documents", [("drag", "report.pdf -> Documents")]), ("hover over Settings", [("point", "Settings")]),
+                ("move the mouse left 50 pixels", [("nudge", "left 50")]), ("scroll down a lot", [("scroll", "down 15")]), ("copy that", [("key", "copy")])):
+            self.assertEqual(fast.by_hand(text), want, text)
+        for text in ("click", "click save and open telegram", "type hi and then open the browser", "what type of phone is that", "press play", "open telegram",
+                     "close this window", "move this window to workspace 3"):
+            self.assertIsNone(fast.by_hand(text), text)
+
+    def test_talk_that_sounds_like_it(self):
+        for text in ("go back", "save", "press releases are out", "what type of phone is that", "paste"):
+            self.assertFalse(fast.meant(text, lambda n: False, lambda n: False), text)
+
+    def handle(self, text, app="editor", answer=False):
+        self.asked, self.did = [], []
+        desk = mock.Mock(windows=lambda: [{"active": True, "app": app, "title": ""}], type_text=lambda a: self.did.append(a),
+                         press=lambda mods, k: self.did.append("+".join([*mods, k])))
+        with mock.patch.object(actions, "desk", desk):
+            return agent.Agent(show=lambda t: None, confirm=lambda w: self.asked.append(w) or answer, small=None, big=None).handle(text)["route"]
+
+    def test_what_asks(self):
+        for text, app, did in (("type hello", "editor", ["hello"]), ("press enter", "editor", ["enter"]), ("copy this", "editor", ["ctrl+c"]),
+                               ("copy this", "foot", ["ctrl+shift+c"]), ("press escape", "foot", ["escape"])):
+            self.assertEqual((self.handle(text, app), self.did, self.asked), ("hands", did, []), text)
+        for text, app in (("press enter", "foot"), ("press super q", "editor"), ("press alt f4", "editor"), ("press delete", "nautilus")):
+            self.assertEqual((self.handle(text, app), self.did, len(self.asked)), ("stopped", [], 1), text)
+        self.assertEqual((self.handle("type see you at 5 and press enter"), self.did, self.asked), ("stopped", [], ["type \u201csee you at 5\u201d and press enter"]))
+        self.assertEqual((self.handle("type see you and press enter", answer=True), self.did, len(self.asked)), ("hands", ["see you", "enter"], 1))
+
+    def test_underlined_links(self):
+        row = "block_num\tpar_num\tline_num\tleft\ttop\twidth\theight\ttext\n1\t1\t1\t100\t50\t130\t20\tOpening_hours\n"
+        screen.forget()
+        with mock.patch.object(screen.subprocess, "run", return_value=mock.Mock(stdout=row.encode())):
+            self.assertEqual([w[0] for w in screen.words(b"x")], ["Opening", "hours"])
+            self.assertEqual(screen.places(screen.words(b"x"), ["opening", "hours"]), [(165, 60)])
+        screen.forget()
+
+    def test_the_arrow_covers_the_word(self):
+        """Then the mouse goes aside and the word is read again, before the slow model is asked."""
+        size, looks = b"P6 100 100 255\n", []
+        with mock.patch.object(screen, "words", lambda ppm: [("Report", 1, 40, 40, 60, 60)] if ppm.endswith(b"clear") else []), \
+                mock.patch.object(screen, "ask_eyes", lambda *a: looks.append(1) or (.1, .1)), mock.patch.object(screen, "blank", lambda *a: False), \
+                mock.patch.object(screen, "coloured", lambda ppm: []):
+            self.assertEqual(screen.locate("report", size + b"arrow", lambda: b"", aside=lambda: size + b"clear"), (.5, .5, "read"))
+            self.assertEqual(looks, [])
+            self.assertEqual(screen.locate("report", size + b"arrow", lambda: b"", aside=lambda: None)[2], "seen")
+
+    def test_a_model_still_has_to_ask(self):
+        with self.assertRaises(actions.Declined):
+            actions.perform("type", "x", lambda w: False)
+        with self.assertRaises(actions.Declined):
+            actions.perform("type", "x", lambda w: False, tainted=True, own=True)
+
+    def test_a_modifier_reaches_the_click_and_risk_still_asks(self):
+        clicked = []
+        desk = mock.Mock(screen=lambda: {"x": 0, "y": 0, "w": 100, "h": 100}, capture=lambda *a: b"", click=lambda *a: clicked.append(a), cursor=lambda: (5, 5))
+        with mock.patch.object(actions, "desk", desk), mock.patch.object(actions.time, "sleep"), mock.patch.object(screen, "changed", lambda *a: True), \
+                mock.patch.object(screen, "locate", lambda *a, **k: (.5, .5, "")), mock.patch.object(screen, "text_near", lambda *a: self.near):
+            self.near = "Report"
+            actions.perform("ctrlclick", "report", None, own=True)
+            self.assertEqual(clicked, [(50, 50, "left", 1, "ctrl")])
+            self.near = "Delete all"
+            for verb, arg in (("ctrlclick", "the red one"), ("click", "")):
+                with self.assertRaises(actions.Declined):
+                    actions.perform(verb, arg, lambda w: False, own=True)
+        self.assertEqual(len(clicked), 1)
+
+
 class Explaining(unittest.TestCase):
     PPM = b"P6 1000 500 255\n" + b"\xff" * 1500000
 
@@ -470,6 +549,7 @@ class Log(unittest.TestCase):
         a = agent.Agent(show=lambda t: None, do=lambda *x: "my diary", small=lambda m, **k: ("read diary.txt", {"logprobs": [0]}),
                         big=lambda m, **k: ("say ok", {}))
         a.handle("what does my diary file say")
+        agent.Agent(show=lambda t: None, do=lambda *x, **k: "typed", small=None, big=None).handle("type hunter2")
         log.write("heard", text="Zivi, type hunter2 and more")
         log.write("plan", reply="click box\ntype hunter2")
         log.write("command", cmd="curl -H 'token: hunter2' x", asked="my password is hunter2")

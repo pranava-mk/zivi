@@ -27,8 +27,8 @@ def right(did, want):
 def ask(text, router):
     did = []
 
-    def do(verb, arg, _confirm, _tainted=False):
-        did.append(f"{verb} {arg}".strip())
+    def do(verb, arg, _confirm, _tainted=False, own=False):
+        did.append("key ctrl+c" if arg == "copy" else f"{verb} {arg}".strip())
         if verb in ("open", "focus") and arg.lower() not in APPS:
             did.pop()                    # as on a real desktop: no such app or window, so the next route gets it
             raise actions.ActionError(f"no app or window called {arg}")
