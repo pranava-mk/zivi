@@ -167,14 +167,27 @@ def clicker(button="left", times=1):
             if not confirm(f"click {arg}" + (f" (it says: {near[:60]})" if near else "")):
                 raise Declined("stopped")
         desk.click(scr["x"] + x * scr["w"], scr["y"] + y * scr["h"], button, times)
-        time.sleep(0.4)                         # let the app react before the next command looks again
-        if not screen.changed(ppm, desk.capture(scr)):
+        for _ in range(8):                      # go on as soon as the app reacts, at most about half a second
+            time.sleep(0.05)
+            if screen.changed(ppm, desk.capture(scr)):
+                break
+        else:
             return f"clicked where I saw {arg}, but nothing changed on the screen"
         return f"clicked {arg}"
     return go
 
 
-CLICKS = {"click": clicker(), "doubleclick": clicker(times=2), "rightclick": clicker("right")}
+def private(go):
+    """Whatever happens, no screenshot stays in memory afterwards."""
+    def run(arg, confirm=None):
+        try:
+            return go(arg, confirm)
+        finally:
+            screen.forget()
+    return run
+
+
+CLICKS = {"click": private(clicker()), "doubleclick": private(clicker(times=2)), "rightclick": private(clicker("right"))}
 
 
 def scroll(arg):

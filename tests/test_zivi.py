@@ -209,6 +209,18 @@ class Clicks(unittest.TestCase):
         self.assertFalse(screen.blank(b"P6 100 50 255\n" + bytes(7000) + bytes([200]) * 8000, 0.5, 0.5))
         self.assertTrue(screen.changed(ppm, b"P6 100 50 255\n" + bytes([9]) * 15000))
 
+    def test_one_read_per_screenshot_and_none_kept(self):
+        ppm, out = b"P6 10 10 255\n" + bytes(300), mock.Mock(stdout=b"", returncode=0)
+        with mock.patch.object(screen.subprocess, "run", return_value=out) as run:
+            screen.both(ppm)
+            screen.text_near(ppm, 0.5, 0.5)
+            self.assertEqual(run.call_count, 2)
+        with mock.patch.object(actions, "desk", mock.Mock(screen=dict, capture=lambda *a: ppm)), \
+                mock.patch.object(screen, "locate", side_effect=actions.ActionError("no")):
+            with self.assertRaises(actions.ActionError):
+                actions.perform("click", "save", lambda w: True)
+        self.assertEqual((screen._read.cache_info().currsize, screen.negative.cache_info().currsize), (0, 0))
+
     def test_nothing_there_is_an_error_not_a_click(self):
         for reply in ("none", '{"point_2d": [4000, 20]}', ""):
             with self.assertRaises(actions.ActionError):

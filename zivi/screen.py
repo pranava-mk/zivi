@@ -6,7 +6,9 @@ import re
 import struct
 import subprocess
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
+from functools import lru_cache
 
 from . import engine
 from .desktop.base import ActionError
@@ -17,7 +19,12 @@ NEGATIVE = bytes(range(255, -1, -1))
 
 
 def words(ppm):
-    """[(text, line, x0, y0, x1, y1)] in pixels."""
+    """[(text, line, x0, y0, x1, y1)] in pixels. One screenshot is read once, however often it is asked about."""
+    return list(_read(ppm))
+
+
+@lru_cache(maxsize=2)
+def _read(ppm):
     try:
         out = subprocess.run(["tesseract", "-", "-", "--psm", "11", "tsv"], input=ppm, capture_output=True, timeout=20)
     except FileNotFoundError:
@@ -32,10 +39,23 @@ def words(ppm):
     return found
 
 
+def both(ppm):
+    """The screen as it is and as a negative, read at the same time on two cores."""
+    with ThreadPoolExecutor(2) as pool:
+        return tuple(pool.map(words, (ppm, negative(ppm))))
+
+
+@lru_cache(maxsize=1)
 def negative(ppm):
     """Light text on a dark button reads better the other way round."""
     head = re.match(rb"P6\s+\d+\s+\d+\s+\d+\s", ppm)
     return ppm[:head.end()] + ppm[head.end():].translate(NEGATIVE) if head else ppm
+
+
+def forget():
+    """Drop the last screenshot and what was read on it."""
+    _read.cache_clear()
+    negative.cache_clear()
 
 
 def norm(text):
@@ -128,9 +148,10 @@ def locate(target, ppm, small_png, chat=None):
     width, height = int(size[1]), int(size[2])
     wanted, hits = label(target), []
     if wanted:
-        hits = places(words(ppm), wanted)
+        plain, inverse = both(ppm)
+        hits = places(plain, wanted)
         if len(hits) != 1:
-            hits = merge(hits, places(words(negative(ppm)), wanted))
+            hits = merge(hits, places(inverse, wanted))
     if len(hits) == 1:
         return hits[0][0] / width, hits[0][1] / height, "read"
     x, y = ask_eyes(target, small_png(), chat)
@@ -149,4 +170,4 @@ def text_near(ppm, x, y):
     """What is written at that spot, so that a click on Send is recognised however it was asked for."""
     size = re.match(rb"P6\s+(\d+)\s+(\d+)", ppm)
     px, py = x * int(size[1]), y * int(size[2])
-    return " ".join(w[0] for w in words(ppm) + words(negative(ppm)) if w[2] - 40 <= px <= w[4] + 40 and w[3] - 12 <= py <= w[5] + 12)
+    return " ".join(w[0] for w in sum(both(ppm), []) if w[2] - 40 <= px <= w[4] + 40 and w[3] - 12 <= py <= w[5] + 12)
